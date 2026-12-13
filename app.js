@@ -924,8 +924,8 @@ function Meals() {
         <h2>Grocery list <span class="count">${toBuy.length}</span></h2>
         ${toBuy.length ? '<button class="btn ghost sm" data-act="copy-list">Copy list</button>' : ''}
       </div>
-      ${groceryForm()}
-      ${aisles || (bought.length ? '' : '<p class="empty">Your list is empty. Add items above, or tap "Add to grocery list" to bring in this week\'s meal ingredients.</p>')}
+      ${aisles || (bought.length ? '' : '<p class="empty">Your list is empty. Add items below, or tap "Add to grocery list" to bring in this week\'s meal ingredients.</p>')}
+      ${groceryForm().replace('class="add', 'class="add below')}
       ${bought.length ? `<div class="aisle">
         <div class="aisle-h"><h3>In the cart <span class="count">${bought.length}</span></h3><button class="btn ghost sm" data-act="clear-bought">Clear</button></div>
         <ul class="list">${bought.map(groceryItem).join('')}</ul>
@@ -1177,7 +1177,8 @@ function Money() {
   <div class="cols">
     <section class="card">
       <div class="card-h"><h2>Bills <span class="count">${upcoming.length}</span></h2></div>
-      <form class="add" data-form="bill">
+      <ul class="list">${upcoming.map(x => billItem(x.b, x.d)).join('') || '<li class="empty">No bills yet. Add things below like rent, phone or streaming. When one is due soon, it shows up on your Today page.</li>'}</ul>
+      <form class="add below" data-form="bill">
         <div class="row">
           <input id="b-title" name="title" placeholder="Bill name, like Rent" autocomplete="off" aria-label="Bill name">
           <input id="b-amt" class="amt-in" name="amount" type="number" min="0" step="any" inputmode="decimal" placeholder="Amount (${sym})" aria-label="Amount">
@@ -1188,12 +1189,12 @@ function Money() {
         </div>
         <button class="btn">Add bill</button>
       </form>
-      <ul class="list">${upcoming.map(x => billItem(x.b, x.d)).join('') || '<li class="empty">No bills yet. Add things like rent, phone or streaming. When one is due soon, it shows up on your Today page.</li>'}</ul>
       ${paidRows.length ? `<h3>Paid this month</h3><ul class="list">${paidRows.map(x => billItem(x.b, x.d)).join('')}</ul>` : ''}
     </section>
     <section class="card">
       <div class="card-h"><h2>Savings goals</h2></div>
-      <form class="add" data-form="goal">
+      <ul class="goals">${state.goals.map(goalItem).join('') || '<li class="empty">No savings goals yet. Add one below, like an emergency fund or a trip.</li>'}</ul>
+      <form class="add below" data-form="goal">
         <input id="g-title" name="title" placeholder="Goal, like Trip fund" autocomplete="off" aria-label="Goal name">
         <div class="row">
           <label class="fld">Amount to save<input id="g-target" name="target" type="number" min="0" step="any" inputmode="decimal" placeholder="${sym}"></label>
@@ -1201,7 +1202,6 @@ function Money() {
         </div>
         <button class="btn">Add goal</button>
       </form>
-      <ul class="goals">${state.goals.map(goalItem).join('') || '<li class="empty">No savings goals yet. Add one above, like an emergency fund or a trip.</li>'}</ul>
     </section>
   </div>`;
 }

@@ -71,7 +71,7 @@ const CURRENCIES = [
   ['ZAR', 'South African rand (R)'], ['AED', 'UAE dirham (AED)']
 ];
 // Every kind of item and the list it's saved in
-const LISTS = { task: 'tasks', event: 'events', grocery: 'groceries', meal: 'meals', habit: 'habits', workout: 'workouts', note: 'notes', bill: 'bills', goal: 'goals' };
+const LISTS = { task: 'tasks', event: 'events', grocery: 'groceries', meal: 'meals', habit: 'habits', workout: 'workouts', note: 'notes', notecat: 'noteCats', bill: 'bills', goal: 'goals' };
 
 // Words that tell us which aisle an item belongs in. Longer matches win,
 // so "peanut butter" goes to Pantry even though "butter" is a Dairy word.
@@ -103,12 +103,18 @@ const splitQty = s => {
 const KEY = 'planner-data-v1';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+function freshExamples() {
+  const d = examples();
+  Object.assign(d, exampleNoteCats(d.notes));
+  return d;
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return upgrade({ tasks: [], events: [], ...JSON.parse(raw) });
   } catch (e) { /* storage blocked or unreadable: fall back to examples */ }
-  return upgrade(examples());
+  return upgrade(freshExamples());
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* keep working in memory */ }
@@ -130,7 +136,13 @@ function upgrade(d) {
     d.workouts = (d.workouts || []).filter(w => !(w.sample && w.title === 'Strength')).concat(exampleStrength());
   }
   if (v < 5 && stillHasExamples) Object.assign(d, exampleMoney()); // version 5 added notes, bills and savings goals
-  d.version = 5;
+  d.noteCats ||= [];
+  if (v < 6 && stillHasExamples && !d.noteCats.length && d.notes?.some(n => n.sample)) { // version 6 added note categories
+    const { noteCats, notes } = exampleNoteCats(d.notes);
+    d.noteCats = noteCats;
+    d.notes = notes;
+  }
+  d.version = 6;
   for (const k of Object.values(LISTS)) d[k] ||= [];
   d.bills.forEach(b => { b.paid ||= {}; });
   d.habitLog ||= {};
@@ -147,7 +159,7 @@ function examples() {
     ({ id: uid(), title, date, time, priority, done, sample: true });
   const event = (title, date, time, color) => ({ id: uid(), title, date, time, color, sample: true });
   return {
-    version: 5,
+    version: 6,
     tasks: [
       task('Finish chapter 3 reading', t, 'high', '09:00'),
       task('Reply to emails', t, 'medium', '', true),
@@ -169,8 +181,17 @@ function examples() {
     meals: exampleMeals(),
     groceries: exampleGroceries(),
     ...exampleWellness(),
-    ...exampleMoney()
+    ...exampleMoney(),
+    noteCats: []
   };
+}
+
+// Example note categories, given to the example notes by their titles
+function exampleNoteCats(notes) {
+  const cat = (title, color) => ({ id: uid(), title, color, sample: true });
+  const ideas = cat('Ideas', 'lilac'), lists = cat('Lists', 'sage'), personal = cat('Personal', 'sky');
+  const pick = { 'Gift ideas': ideas, 'Books to read': lists, 'Weekend trip packing': lists };
+  return { noteCats: [ideas, lists, personal], notes: notes.map(n => n.sample && pick[n.title] ? { ...n, cat: pick[n.title].id } : n) };
 }
 
 function exampleMeals() {
@@ -274,7 +295,8 @@ const ui = {
   hweek: weekStart(today()),    // which week the habit tracker shows
   fweek: weekStart(today()),    // which week the Fitness page shows
   note: null,                   // which note is open on the Notes page
-  noteQuery: ''                 // what's typed in the notes search box
+  noteQuery: '',                // what's typed in the notes search box
+  noteCat: 'all'                // which category tab is picked on the Notes page
 };
 
 // ---------- 4. Small building blocks ----------
@@ -627,11 +649,34 @@ function noteItem(n) {
     <span class="when">${esc(ago(n.updated))}</span>
   </button></li>`;
 }
+const catOf = n => state.noteCats.find(c => c.id === n.cat);
+const catDot = c => `<span class="sw c-${COLORS.includes(c?.color) ? c.color : 'none'}" aria-hidden="true"></span>`;
 function noteList() {
   const q = ui.noteQuery.trim().toLowerCase();
-  const list = state.notes.filter(n => !q || `${n.title}\n${n.body}`.toLowerCase().includes(q)).sort(noteOrder);
-  return list.map(noteItem).join('') || `<li class="empty">${q ? 'No notes match your search.' : 'No notes yet. Tap New note to start one.'}</li>`;
+  const list = state.notes
+    .filter(n => ui.noteCat === 'all' || (ui.noteCat === 'none' ? !catOf(n) : n.cat === ui.noteCat))
+    .filter(n => !q || `${n.title}\n${n.body}`.toLowerCase().includes(q)).sort(noteOrder);
+  if (!list.length) return `<li class="empty">${q ? 'No notes match your search.' : ui.noteCat !== 'all' ? 'No notes in this category yet.' : 'No notes yet. Tap New note to start one.'}</li>`;
+  if (ui.noteCat !== 'all' || !state.noteCats.length) return list.map(noteItem).join('');
+  // "All" picked: one section per category, notes without one at the end
+  return [...state.noteCats, null].map(c => {
+    const group = list.filter(n => c ? n.cat === c.id : !catOf(n));
+    if (!group.length) return '';
+    return `<li class="note-group"><h3>${catDot(c)}${esc(c ? c.title : 'No category')}<span class="count">${group.length}</span></h3><ul>${group.map(noteItem).join('')}</ul></li>`;
+  }).join('');
 }
+function catTabs() {
+  const tab = (v, label, dot = '') => `<button class="cat-tab" data-act="note-cat" data-v="${esc(v)}" aria-pressed="${ui.noteCat === v}">${dot}${esc(label)}</button>`;
+  const cur = state.noteCats.find(c => c.id === ui.noteCat);
+  return `<div class="cat-tabs" role="group" aria-label="Note categories">
+    ${tab('all', 'All')}${state.noteCats.map(c => tab(c.id, c.title, catDot(c))).join('')}
+    ${state.noteCats.length && state.notes.some(n => !catOf(n)) ? tab('none', 'No category', catDot(null)) : ''}
+    <button class="cat-tab add-cat" data-act="new-cat">+ Category</button>
+  </div>
+  ${cur ? `<div class="cat-edit" data-id="${esc(cur.id)}" data-kind="notecat"><span>${catDot(cur)}${esc(cur.title)}</span>
+    <button class="btn ghost sm" data-act="edit">Edit</button><button class="btn ghost sm" data-act="delete">Delete</button></div>` : ''}`;
+}
+const catOptions = n => `<option value="">No category</option>${state.noteCats.map(c => `<option value="${esc(c.id)}"${n.cat === c.id ? ' selected' : ''}>${esc(c.title)}</option>`).join('')}<option value="__new">+ New category</option>`;
 
 function waterGlasses() {
   const n = waterToday(), goal = state.settings.waterGoal;
@@ -1071,12 +1116,14 @@ function Notes() {
   ${banner()}
   <div class="notes-wrap${n ? ' has-open' : ''}">
     <section class="card note-side">
+      ${catTabs()}
       <input id="n-search" type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off" value="${esc(ui.noteQuery)}">
       <ul class="note-list" id="note-list">${noteList()}</ul>
     </section>
     ${n ? `<section class="card note-ed" data-id="${esc(n.id)}" data-kind="note">
       <div class="note-bar">
-        <button class="btn ghost sm back" data-act="notes-back">${icon.left}All notes</button>
+        <button class="btn ghost sm back" data-act="notes-back" aria-label="All notes">${icon.left}<span class="back-l">All notes</span></button>
+        <label class="note-cat">${catDot(catOf(n))}<span class="sr">Category</span><select id="n-cat">${catOptions(n)}</select></label>
         <span class="note-when" id="note-when">Edited ${esc(/^(Just now|Yesterday)$/.test(edited) ? edited.toLowerCase() : edited)}</span>
         <button class="icon" data-act="pin" aria-pressed="${!!n.pinned}" aria-label="Pin to the top">${icon.pin}</button>
         <button class="icon" data-act="delete" aria-label="Delete note">${icon.trash}</button>
@@ -1242,10 +1289,17 @@ function closeMenu() { menu.hidden = true; delete menu.dataset.id; }
 let menuScroll = 0;
 
 // The edit pop-up shows different fields for tasks, events and grocery items
+// A new note category, optionally put straight onto a note
+function openNewCat(noteId = '') {
+  editDlg.dataset.assign = noteId;
+  openEdit('notecat', { id: '', title: '', color: COLORS[state.noteCats.length % 4] });
+}
+
 function openEdit(kind, item) {
+  if (kind !== 'notecat' || item.id) editDlg.dataset.assign = '';
   editDlg.dataset.id = item.id;
   editDlg.dataset.kind = kind;
-  $('edit-h').textContent = { task: 'Edit task', event: 'Edit event', grocery: 'Edit item', habit: 'Edit habit', workout: 'Edit workout', bill: 'Edit bill', goal: 'Edit goal' }[kind];
+  $('edit-h').textContent = { task: 'Edit task', event: 'Edit event', grocery: 'Edit item', habit: 'Edit habit', workout: 'Edit workout', bill: 'Edit bill', goal: 'Edit goal', notecat: item.id ? 'Edit category' : 'New category' }[kind];
   $('e-title').value = item.title;
   $('e-date').value = kind === 'bill' ? nextDue(item) || item.start : kind === 'goal' ? item.by || '' : item.date || '';
   $('e-date-l').textContent = kind === 'bill' ? 'Next due date' : kind === 'goal' ? 'Target date (optional)' : 'Date';
@@ -1265,7 +1319,8 @@ function openEdit(kind, item) {
   const show = {
     task: ['e-when', 'e-time-wrap', 'e-prio'], event: ['e-when', 'e-time-wrap', 'e-color'],
     grocery: ['e-grocery'], habit: ['e-habit'], workout: ['e-when', 'e-workout', 'e-note-wrap', 'e-ex-wrap'],
-    bill: ['e-money', 'e-amt-wrap', 'e-when', 'e-repeat-wrap'], goal: ['e-money', 'e-amt-wrap', 'e-saved-wrap', 'e-when']
+    bill: ['e-money', 'e-amt-wrap', 'e-when', 'e-repeat-wrap'], goal: ['e-money', 'e-amt-wrap', 'e-saved-wrap', 'e-when'],
+    notecat: ['e-color']
   }[kind];
   for (const f of ['e-when', 'e-time-wrap', 'e-grocery', 'e-prio', 'e-color', 'e-habit', 'e-workout', 'e-note-wrap', 'e-ex-wrap', 'e-money', 'e-amt-wrap', 'e-saved-wrap', 'e-repeat-wrap']) $(f).hidden = !show.includes(f);
   document.querySelector('#e-prio .seg').innerHTML = prioPills(item.priority || 'none');
@@ -1332,6 +1387,7 @@ document.addEventListener('click', e => {
       state.notes.push(n);
       ui.note = n.id;
       ui.noteQuery = '';
+      if (state.noteCats.some(c => c.id === ui.noteCat)) n.cat = ui.noteCat; // a new note goes in the category you're looking at
       refocus = '#n-title';
       break;
     }
@@ -1346,6 +1402,8 @@ document.addEventListener('click', e => {
       pruneNotes();
       break;
     case 'pin': item.pinned = !item.pinned; delete item.sample; break;
+    case 'note-cat': ui.noteCat = b.dataset.v; break;
+    case 'new-cat': return openNewCat();
     case 'habit': toggleHabit(id, b.dataset.date); break;
     case 'water': state.water[t] = Math.max(0, waterToday() + +b.dataset.n); break;
     case 'water-set': state.water[t] = waterToday() === +b.dataset.v ? +b.dataset.v - 1 : +b.dataset.v; break;
@@ -1398,6 +1456,12 @@ document.addEventListener('click', e => {
       arr.splice(i, 1);
       undo = () => { arr.splice(i, 0, item); if (kind === 'note') ui.note = item.id; };
       if (kind === 'note' && ui.note === id) ui.note = null;
+      if (kind === 'notecat') { // its notes stay, just without a category
+        const moved = state.notes.filter(n => n.cat === id);
+        moved.forEach(n => { n.cat = ''; });
+        if (ui.noteCat === id) ui.noteCat = 'all';
+        undo = () => { arr.splice(i, 0, item); moved.forEach(n => { n.cat = id; }); };
+      }
       showToast(`Deleted "${kind === 'note' ? noteName(item) : item.title}"`, true);
       break;
     }
@@ -1460,7 +1524,11 @@ document.addEventListener('click', e => {
       return;
     }
     case 'clear-examples':
+      // keep example categories that your own notes are using
+      state.noteCats.forEach(c => { if (state.notes.some(n => !n.sample && n.cat === c.id)) delete c.sample; });
       for (const k of Object.values(LISTS)) state[k] = state[k].filter(x => !x.sample);
+      state.notes.forEach(n => { if (n.cat && !catOf(n)) n.cat = ''; });
+      ui.noteCat = 'all';
       { // forget the ticks that belonged to example habits
         const kept = new Set(state.habits.map(h => h.id));
         for (const d in state.habitLog) {
@@ -1547,6 +1615,19 @@ document.addEventListener('submit', e => {
     else if (same) { same.done = false; showToast(`Moved ${same.title} back to your list`); }
     else state.groceries.push({ id: uid(), title: name, qty: (d.qty || '').trim(), cat: AISLE_IDS.includes(d.cat) ? d.cat : guessAisle(name), done: false });
   }
+  if (type === 'edit' && editDlg.dataset.kind === 'notecat' && !find('notecat', editDlg.dataset.id)) {
+    // a new category (or one with the same name you already have)
+    const name = capFirst(title);
+    let c = state.noteCats.find(x => x.title.toLowerCase() === name.toLowerCase());
+    if (!c) state.noteCats.push(c = { id: uid(), title: name, color: COLORS.includes(d.color) ? d.color : 'sky' });
+    const n = find('note', editDlg.dataset.assign);
+    if (n) { n.cat = c.id; n.updated = new Date().toISOString(); delete n.sample; refocus = '#n-cat'; }
+    else { ui.noteCat = c.id; refocus = `[data-act="note-cat"][data-v="${c.id}"]`; }
+    editDlg.close();
+    save();
+    render();
+    return;
+  }
   if (type === 'edit') {
     const kind = editDlg.dataset.kind, item = find(kind, editDlg.dataset.id);
     if (item) {
@@ -1555,6 +1636,7 @@ document.addEventListener('submit', e => {
       if (kind === 'event') Object.assign(item, { date: d.date || item.date, time: d.time || '', color: d.color || 'sky' });
       if (kind === 'grocery') Object.assign(item, { qty: (d.qty || '').trim(), cat: AISLE_IDS.includes(d.cat) ? d.cat : 'other' });
       if (kind === 'habit') item.group = GROUP_IDS.includes(d.group) ? d.group : 'day';
+      if (kind === 'notecat') item.color = COLORS.includes(d.color) ? d.color : 'sky';
       if (kind === 'bill') {
         const repeat = REPEAT_IDS.includes(d.repeat) ? d.repeat : 'month', was = nextDue(item) || item.start;
         item.amount = Math.max(0, round2(+d.amount || 0));
@@ -1573,7 +1655,7 @@ document.addEventListener('submit', e => {
       delete item.sample; // once you edit an example, it's yours
     }
     editDlg.close();
-    refocus = `[data-id="${editDlg.dataset.id}"] [data-act="menu"]`;
+    refocus = kind === 'notecat' ? `[data-act="note-cat"][data-v="${editDlg.dataset.id}"]` : `[data-id="${editDlg.dataset.id}"] [data-act="menu"]`;
   } else {
     refocus = '#' + CSS.escape(f.querySelector('[name=title]').id);
   }
@@ -1610,6 +1692,17 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'currency') { state.settings.currency = e.target.value; save(); render(); }
+  if (e.target.id === 'n-cat') {
+    const n = find('note', ui.note);
+    if (!n) return;
+    if (e.target.value === '__new') { e.target.value = n.cat || ''; return openNewCat(n.id); }
+    n.cat = e.target.value;
+    n.updated = new Date().toISOString();
+    delete n.sample;
+    refocus = '#n-cat';
+    save();
+    render();
+  }
 });
 // Save a note you were typing if the page is closed or hidden
 window.addEventListener('pagehide', flushNote);

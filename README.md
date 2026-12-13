@@ -1,6 +1,7 @@
 # Planner dashboard
 
-A personal planner dashboard: a daily agenda, a weekly task board and a month calendar.
+A personal planner dashboard: a daily agenda, a weekly task board, a month calendar,
+and a weekly meal plan with a grocery list sorted by aisle.
 Each buyer gets their own copy, and everything they type is saved in their own browser.
 There are no accounts and no servers to manage.
 
@@ -19,7 +20,7 @@ Double-click `index.html` and it opens in your web browser. That's it.
 ## Roadmap
 
 - [x] Step 1: Foundation, Today, Tasks (week board), Calendar
-- [ ] Step 2: Meals and groceries
+- [x] Step 2: Meals and groceries
 - [ ] Step 3: Habits, self-care and fitness
 - [ ] Step 4: Notes and money
 - [ ] Step 5: Backup and restore, settings, your brand name and colors

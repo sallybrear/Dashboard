@@ -52,6 +52,12 @@ const AISLES = [
   ['drinks', 'Drinks'], ['household', 'Household'], ['other', 'Other']
 ];
 const AISLE_IDS = AISLES.map(a => a[0]);
+const GROUPS = [['morning', 'Morning routine'], ['day', 'Through the day'], ['evening', 'Evening routine']];
+const GROUP_IDS = GROUPS.map(g => g[0]);
+const groupOf = h => GROUP_IDS.includes(h.group) ? h.group : 'day';
+const WORKOUT_TYPES = ['Walk', 'Run', 'Yoga', 'Pilates', 'Strength', 'Cycling', 'Swim', 'HIIT', 'Dance', 'Stretching'];
+// Every kind of item and the list it's saved in
+const LISTS = { task: 'tasks', event: 'events', grocery: 'groceries', meal: 'meals', habit: 'habits', workout: 'workouts' };
 
 // Words that tell us which aisle an item belongs in. Longer matches win,
 // so "peanut butter" goes to Pantry even though "butter" is a Dairy word.
@@ -88,7 +94,7 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) return upgrade({ tasks: [], events: [], ...JSON.parse(raw) });
   } catch (e) { /* storage blocked or unreadable: fall back to examples */ }
-  return examples();
+  return upgrade(examples());
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* keep working in memory */ }
@@ -97,14 +103,20 @@ function save() {
 // When a new version adds sections, data saved by an older version gets the new parts here.
 // Nothing a buyer already saved is changed or lost.
 function upgrade(d) {
-  if ((d.version || 1) < 2) {
-    const stillHasExamples = d.tasks.some(x => x.sample) || d.events.some(x => x.sample);
+  const v = d.version || 1;
+  const stillHasExamples = d.tasks.some(x => x.sample) || d.events.some(x => x.sample);
+  if (v < 2) { // version 2 added meals and groceries
     d.meals = stillHasExamples ? exampleMeals() : [];
     d.groceries = stillHasExamples ? exampleGroceries() : [];
-    d.version = 2;
   }
-  d.meals ||= [];
-  d.groceries ||= [];
+  if (v < 3) { // version 3 added habits, water and fitness
+    Object.assign(d, stillHasExamples ? exampleWellness() : { habits: [], habitLog: {}, workouts: [] });
+  }
+  d.version = 3;
+  for (const k of Object.values(LISTS)) d[k] ||= [];
+  d.habitLog ||= {};
+  d.water ||= {};
+  d.settings = { waterGoal: 8, fitGoal: 150, ...d.settings };
   return d;
 }
 
@@ -115,7 +127,7 @@ function examples() {
     ({ id: uid(), title, date, time, priority, done, sample: true });
   const event = (title, date, time, color) => ({ id: uid(), title, date, time, color, sample: true });
   return {
-    version: 2,
+    version: 3,
     tasks: [
       task('Finish chapter 3 reading', t, 'high', '09:00'),
       task('Reply to emails', t, 'medium', '', true),
@@ -135,7 +147,8 @@ function examples() {
       event('Dentist', on(9), '11:00', 'sand')
     ],
     meals: exampleMeals(),
-    groceries: exampleGroceries()
+    groceries: exampleGroceries(),
+    ...exampleWellness()
   };
 }
 
@@ -167,6 +180,29 @@ function exampleGroceries() {
   return [item('6 bananas'), item('Spinach'), item('Greek yogurt'), item('Oat milk'), item('Coffee beans'), item('Paper towels'), item('Sourdough bread', true)];
 }
 
+function exampleWellness() {
+  const t = today(), on = n => addDays(t, n);
+  const habit = (title, group) => ({ id: uid(), title, group, sample: true });
+  const habits = [
+    habit('Wash face and SPF', 'morning'), habit('Make the bed', 'morning'), habit('Stretch 10 minutes', 'morning'),
+    habit('Take vitamins', 'day'), habit('Read 20 pages', 'day'), habit('Get outside', 'day'),
+    habit('Skincare routine', 'evening'), habit('Journal', 'evening'), habit('Phone away by 10:30', 'evening')
+  ];
+  // A believable history: some habits done most days, a few missed
+  const habitLog = { [t]: [habits[0].id, habits[1].id, habits[3].id] };
+  for (let back = 1; back <= 20; back++) {
+    habitLog[on(-back)] = habits.filter((h, i) => i === 0 || (back * (i + 3)) % 7 > 1).map(h => h.id);
+  }
+  const workout = (back, title, minutes, note = '') => ({ id: uid(), date: on(-back), title, minutes, note, sample: true });
+  return {
+    habits, habitLog,
+    workouts: [
+      workout(6, 'Strength', 40, 'Upper body'), workout(5, 'Walk', 45), workout(3, 'Yoga', 30),
+      workout(2, 'Run', 25, 'Easy pace'), workout(1, 'Pilates', 35)
+    ]
+  };
+}
+
 let state = load();
 save();
 const ui = {
@@ -174,7 +210,9 @@ const ui = {
   week: weekStart(today()),     // which week the Tasks page shows
   month: monthStart(today()),   // which month the Calendar shows
   sel: today(),                 // which day is picked on the Calendar
-  mweek: weekStart(today())     // which week the Meals page shows
+  mweek: weekStart(today()),    // which week the Meals page shows
+  hweek: weekStart(today()),    // which week the habit tracker shows
+  fweek: weekStart(today())     // which week the Fitness page shows
 };
 
 // ---------- 4. Small building blocks ----------
@@ -186,7 +224,10 @@ const icon = {
   check: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   dots: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>',
   left: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  right: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  right: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  glass: '<svg viewBox="0 0 24 28" width="26" height="30" aria-hidden="true"><path d="M3.5 3h17l-2 21.2a2 2 0 0 1-2 1.8H7.5a2 2 0 0 1-2-1.8z" stroke-width="1.8" stroke-linejoin="round"/></svg>'
 };
 
 // Not done first, then by time, then by priority
@@ -194,6 +235,24 @@ const order = (a, b) => a.done - b.done || (a.time || '99').localeCompare(b.time
 const tasksOn = d => state.tasks.filter(t => t.date === d).sort(order);
 const eventsOn = d => state.events.filter(e => e.date === d).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 const mealAt = (d, slot) => state.meals.find(m => m.date === d && m.slot === slot);
+
+// Habits: habitLog keeps, for each day, the ids of the habits done that day
+const isDone = (id, d) => (state.habitLog[d] || []).includes(id);
+function toggleHabit(id, d) {
+  const list = state.habitLog[d] ||= [];
+  const i = list.indexOf(id);
+  i < 0 ? list.push(id) : list.splice(i, 1);
+  if (!list.length) delete state.habitLog[d];
+}
+// Days in a row. Not ticking today yet doesn't break the streak until tomorrow.
+function streak(id) {
+  let d = today(), n = 0;
+  if (!isDone(id, d)) d = addDays(d, -1);
+  while (isDone(id, d)) { n++; d = addDays(d, -1); }
+  return n;
+}
+const waterToday = () => state.water[today()] || 0;
+const workoutsIn = (from, to) => state.workouts.filter(w => w.date >= from && w.date <= to);
 
 const menuButton = title => `<button class="icon" data-act="menu" aria-haspopup="menu" aria-label="Options for ${esc(title)}">${icon.dots}</button>`;
 
@@ -277,7 +336,31 @@ const groceryForm = () => `<form class="add" data-form="grocery">
     </div>
   </form>`;
 
-const hasExamples = () => ['tasks', 'events', 'meals', 'groceries'].some(k => state[k].some(x => x.sample));
+const groupOptions = () => GROUPS.map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
+const habitForm = () => `<form class="add hform" data-form="habit">
+    <div class="row">
+      <input id="h-title" name="title" placeholder="Add a habit" autocomplete="off" aria-label="Habit">
+      <select id="h-group" name="group" aria-label="When">${groupOptions()}</select>
+      <button class="btn">Add habit</button>
+    </div>
+  </form>`;
+
+function workoutItem(w) {
+  return `<li class="ev wk" data-id="${esc(w.id)}" data-kind="workout">
+    <span class="wk-min"><b>${Number(w.minutes) || 0}</b>min</span>
+    <div class="tb"><span class="tt">${esc(w.title)}</span><span class="meta"><span>${esc(dayLabel(w.date))}</span>${w.note ? `<span>${esc(w.note)}</span>` : ''}</span></div>
+    ${menuButton(w.title)}
+  </li>`;
+}
+
+// Water glasses: tap a glass to fill up to it, tap the last full one to empty it
+function waterGlasses() {
+  const n = waterToday(), goal = state.settings.waterGoal;
+  return Array.from({ length: Math.max(goal, n) }, (_, i) =>
+    `<button class="glass${i < n ? ' on' : ''}" data-act="water-set" data-v="${i + 1}" aria-label="${`${i + 1} of ${goal} glasses`}">${icon.glass}</button>`).join('');
+}
+
+const hasExamples = () => Object.values(LISTS).some(k => state[k].some(x => x.sample));
 const banner = () => hasExamples() ? `<div class="note">
     <span>These are examples so you can see how everything works.</span>
     <button class="btn sm" data-act="clear-examples">Clear examples</button>
@@ -346,6 +429,20 @@ function Today() {
       </section>
     </div>
     <div class="stack">
+      <section class="card">
+        <div class="card-h"><h2>Habits today <span class="count">${state.habits.filter(h => isDone(h.id, t)).length}/${state.habits.length}</span></h2><a class="link" href="#habits">Habits</a></div>
+        ${state.habits.length ? `<div class="hchips">${state.habits.map(h => {
+          const on = isDone(h.id, t);
+          return `<button class="hchip${on ? ' on' : ''}" data-act="habit" data-id="${esc(h.id)}" data-kind="habit" data-date="${t}" aria-pressed="${on}"><span class="dotc">${icon.check}</span>${esc(h.title)}</button>`;
+        }).join('')}</div>` : '<p class="empty">Add habits on the Habits page to tick them off here.</p>'}
+        <div class="water-mini">
+          <span>Water <b>${waterToday()}</b> of ${state.settings.waterGoal} glasses</span>
+          <span class="pager">
+            <button class="icon" data-act="water" data-n="-1" aria-label="One glass less">${icon.minus}</button>
+            <button class="icon" data-act="water" data-n="1" aria-label="One more glass">${icon.plus}</button>
+          </span>
+        </div>
+      </section>
       <section class="card">
         <div class="card-h">
           <h2>Carried over <span class="count">${carried.length}</span></h2>
@@ -500,7 +597,153 @@ function Meals() {
   </div>`;
 }
 
-const pages = { today: Today, tasks: Week, calendar: Month, meals: Meals };
+function Habits() {
+  const t = today(), ws = ui.hweek;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+  const total = state.habits.length;
+  const doneToday = state.habits.filter(h => isDone(h.id, t)).length;
+  const pct = total ? Math.round(doneToday / total * 100) : 0;
+  const water = waterToday(), goal = state.settings.waterGoal;
+  const best = state.habits.map(h => ({ h, n: streak(h.id) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 5);
+
+  const row = h => {
+    const n = streak(h.id);
+    return `<div class="hname" data-id="${esc(h.id)}" data-kind="habit">
+        <div class="tb"><span class="tt">${esc(h.title)}</span><span class="meta"><span>${n ? `${plural(n, 'day')} in a row` : 'No streak yet'}</span></span></div>
+        ${menuButton(h.title)}
+      </div>` + days.map(d => {
+      const on = isDone(h.id, d);
+      return `<button class="hcell${on ? ' on' : ''}${d === t ? ' now' : ''}" data-act="habit" data-id="${esc(h.id)}" data-kind="habit" data-date="${d}" aria-pressed="${on}" aria-label="${esc(h.title)}, ${esc(fmt(d, { weekday: 'long' }))}"${d > t ? ' disabled' : ''}>${on ? icon.check : ''}</button>`;
+    }).join('');
+  };
+
+  return `
+  <header class="head">
+    <div><p class="sub">${doneToday} of ${plural(total, 'habit')} done today</p><h1>Habits and self-care</h1></div>
+    <div class="ring" style="--p:${pct}" role="img" aria-label="${pct}% of today's habits done"><b>${pct}%</b><span>today</span></div>
+  </header>
+  ${banner()}
+  <div class="cols">
+    <section class="card">
+      <div class="card-h">
+        <h2>Habit tracker</h2>
+        <div class="pager">
+          <button class="icon" data-act="hweek" data-n="-1" aria-label="Previous week">${icon.left}</button>
+          <button class="btn ghost sm" data-act="hweek" data-n="0">This week</button>
+          <button class="icon" data-act="hweek" data-n="1" aria-label="Next week">${icon.right}</button>
+        </div>
+      </div>
+      ${total ? `<div class="htrack">
+        <div class="hcorner"></div>
+        ${days.map(d => `<div class="hday${d === t ? ' now' : ''}"><b>${esc(fmt(d, { weekday: 'short' }))}</b><span>${parse(d).getDate()}</span></div>`).join('')}
+        ${GROUPS.map(([g, name]) => {
+          const hs = state.habits.filter(h => groupOf(h) === g);
+          return hs.length ? `<div class="hg">${name}</div>${hs.map(row).join('')}` : '';
+        }).join('')}
+      </div>` : '<p class="empty">No habits yet. Add your first one below, like "Drink water" or "Read 20 pages".</p>'}
+      ${habitForm()}
+    </section>
+    <div class="stack">
+      <section class="card">
+        <div class="card-h"><h2>Water today</h2>
+          <span class="pager">
+            <button class="icon" data-act="water" data-n="-1" aria-label="One glass less">${icon.minus}</button>
+            <button class="icon" data-act="water" data-n="1" aria-label="One more glass">${icon.plus}</button>
+          </span>
+        </div>
+        <p class="bignum"><b>${water}</b> of ${goal} glasses${water >= goal ? ', goal reached' : ''}</p>
+        <div class="glasses">${waterGlasses()}</div>
+        <div class="goal-row">
+          <span>Daily goal</span>
+          <span class="stepper">
+            <button class="icon" data-act="water-goal" data-n="-1" aria-label="Lower daily goal">${icon.minus}</button>
+            <b>${goal}</b>
+            <button class="icon" data-act="water-goal" data-n="1" aria-label="Raise daily goal">${icon.plus}</button>
+          </span>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Best streaks</h2></div>
+        ${best.length ? `<ul class="streaks">${best.map(x => `<li><b>${x.n}</b><span class="tt">${esc(x.h.title)}</span><span class="meta">${x.n === 1 ? 'day' : 'days'}</span></li>`).join('')}</ul>`
+          : '<p class="empty">Tick a habit two days in a row to start a streak.</p>'}
+      </section>
+    </div>
+  </div>`;
+}
+
+function Fitness() {
+  const t = today(), ws = ui.fweek;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+  const week = workoutsIn(ws, days[6]).sort((a, b) => b.date.localeCompare(a.date));
+  const mins = week.reduce((sum, w) => sum + (Number(w.minutes) || 0), 0);
+  const goal = state.settings.fitGoal;
+  const perDay = days.map(d => week.filter(w => w.date === d).reduce((sum, w) => sum + (Number(w.minutes) || 0), 0));
+  const top = Math.max(60, ...perDay);
+  const active = perDay.filter(Boolean).length;
+  const types = [...new Set([...state.workouts.map(w => w.title), ...WORKOUT_TYPES])];
+
+  return `
+  <header class="head">
+    <div><p class="sub">${esc(ws === weekStart(t) ? 'This week' : 'Week of ' + fmt(ws, { month: 'long', day: 'numeric' }))}</p><h1>Fitness</h1></div>
+    <div class="pager">
+      <button class="icon" data-act="fweek" data-n="-1" aria-label="Previous week">${icon.left}</button>
+      <button class="btn ghost sm" data-act="fweek" data-n="0">This week</button>
+      <button class="icon" data-act="fweek" data-n="1" aria-label="Next week">${icon.right}</button>
+    </div>
+  </header>
+  ${banner()}
+  <section class="card goal-card">
+    <div>
+      <p class="bignum"><b>${mins}</b> of ${goal} active minutes</p>
+      <div class="progress" role="img" aria-label="${mins} of ${goal} minutes"><div style="width:${Math.min(100, goal ? mins / goal * 100 : 0)}%"></div></div>
+      <div class="goal-row">
+        <span>${mins >= goal ? 'Weekly goal reached. Nice work!' : `${goal - mins} minutes to go`}</span>
+        <span class="stepper">
+          <button class="icon" data-act="fit-goal" data-n="-15" aria-label="Lower weekly goal">${icon.minus}</button>
+          <b>${goal}</b>
+          <button class="icon" data-act="fit-goal" data-n="15" aria-label="Raise weekly goal">${icon.plus}</button>
+        </span>
+      </div>
+    </div>
+    <div class="figs">
+      <div class="fig"><b>${week.length}</b><span>${week.length === 1 ? 'Workout' : 'Workouts'}</span></div>
+      <div class="fig"><b>${active}</b><span>Active ${active === 1 ? 'day' : 'days'}</span></div>
+      <div class="fig"><b>${week.length ? Math.round(mins / week.length) : 0}</b><span>Avg minutes</span></div>
+    </div>
+  </section>
+  <div class="cols">
+    <section class="card">
+      <div class="card-h"><h2>Log a workout</h2></div>
+      <form class="add" data-form="workout">
+        <div class="row">
+          <input id="w-title" name="title" list="workout-types" placeholder="Yoga, Run, Strength..." autocomplete="off" aria-label="Workout">
+          <input id="w-min" name="minutes" type="number" min="1" max="600" inputmode="numeric" placeholder="Min" aria-label="Minutes">
+        </div>
+        <div class="row">
+          <input id="w-date" name="date" type="date" value="${t}" aria-label="Date">
+          <input id="w-note" name="note" placeholder="Notes (optional)" autocomplete="off" aria-label="Notes, optional">
+        </div>
+        <button class="btn">Log workout</button>
+      </form>
+      <datalist id="workout-types">${types.map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Minutes per day</h2></div>
+      <div class="bars">${days.map((d, i) => `
+        <div class="bar${d === t ? ' now' : ''}">
+          <div class="track"><div class="fill" style="height:${Math.round(perDay[i] / top * 100)}%"></div></div>
+          <b>${esc(fmt(d, { weekday: 'short' }))}</b><span>${perDay[i]}</span>
+        </div>`).join('')}
+      </div>
+    </section>
+  </div>
+  <section class="card">
+    <div class="card-h"><h2>Workouts ${ws === weekStart(t) ? 'this week' : 'that week'} <span class="count">${week.length}</span></h2></div>
+    <ul class="list wk-list">${week.map(workoutItem).join('') || '<li class="empty">No workouts logged this week yet. Even a 10 minute walk counts.</li>'}</ul>
+  </section>`;
+}
+
+const pages = { today: Today, tasks: Week, calendar: Month, meals: Meals, habits: Habits, fitness: Fitness };
 
 // ---------- Drawing the current page ----------
 const view = $('view');
@@ -515,10 +758,10 @@ function focusKey() {
   const a = document.activeElement;
   if (!a || a === document.body || !view.contains(a)) return null;
   if (a.id) return '#' + CSS.escape(a.id);
-  const item = a.closest('[data-id]'), act = a.dataset.act;
-  if (item && act) return `[data-id="${item.dataset.id}"] [data-act="${act}"]`;
-  if (act) return `[data-act="${act}"]` + ['n', 'date', 'slot'].map(k => a.dataset[k] ? `[data-${k}="${a.dataset[k]}"]` : '').join('');
-  return null;
+  if (!a.dataset.act) return null;
+  const own = ['act', 'id', 'n', 'v', 'date', 'slot'].map(k => a.dataset[k] ? `[data-${k}="${a.dataset[k]}"]` : '').join('');
+  const item = !a.dataset.id && a.closest('[data-id]');
+  return (item ? `[data-id="${item.dataset.id}"] ` : '') + own;
 }
 
 function render() {
@@ -541,10 +784,10 @@ function route() {
   closeMenu();
   render();
   window.scrollTo(0, 0);
+  document.querySelector('.nav a[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 // ---------- 6. Clicks, forms, menu, pop-ups, toast ----------
-const LISTS = { task: 'tasks', event: 'events', grocery: 'groceries', meal: 'meals' };
 const listOf = kind => state[LISTS[kind]];
 const find = (kind, id) => listOf(kind).find(x => x.id === id);
 let undo = null, toastTimer = 0;
@@ -564,33 +807,41 @@ function openMenu(btn, id, kind) {
   const acts = kind === 'task'
     ? [['edit', 'Edit'], item.date !== t && ['to-today', 'Move to today'], item.date !== addDays(t, 1) && ['tomorrow', 'Move to tomorrow'], ['dup', 'Duplicate'], ['delete', 'Delete']]
     : kind === 'event' ? [['edit', 'Edit'], ['dup', 'Duplicate'], ['delete', 'Delete']]
+    : kind === 'workout' ? [['edit', 'Edit'], ['again', 'Log again today'], ['delete', 'Delete']]
     : [['edit', 'Edit'], ['delete', 'Delete']];
   menu.innerHTML = acts.filter(Boolean).map(([a, label]) =>
     `<button role="menuitem" data-act="${a}"${a === 'delete' ? ' class="danger"' : ''}>${label}</button>`).join('');
   menu.dataset.id = id;
   menu.dataset.kind = kind;
   menu.hidden = false;
+  menuScroll = scrollY;
   const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
   menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
   menu.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
   menu.firstElementChild.focus();
 }
 function closeMenu() { menu.hidden = true; delete menu.dataset.id; }
+let menuScroll = 0;
 
 // The edit pop-up shows different fields for tasks, events and grocery items
 function openEdit(kind, item) {
   editDlg.dataset.id = item.id;
   editDlg.dataset.kind = kind;
-  $('edit-h').textContent = { task: 'Edit task', event: 'Edit event', grocery: 'Edit item' }[kind];
+  $('edit-h').textContent = { task: 'Edit task', event: 'Edit event', grocery: 'Edit item', habit: 'Edit habit', workout: 'Edit workout' }[kind];
   $('e-title').value = item.title;
   $('e-date').value = item.date || '';
   $('e-time').value = item.time || '';
   $('e-qty').value = item.qty || '';
   $('e-cat').value = aisleOf(item);
-  $('e-when').hidden = kind === 'grocery';
-  $('e-grocery').hidden = kind !== 'grocery';
-  $('e-prio').hidden = kind !== 'task';
-  $('e-color').hidden = kind !== 'event';
+  $('e-group').value = groupOf(item);
+  $('e-min').value = item.minutes || '';
+  $('e-note').value = item.note || '';
+  // Which boxes each kind of item shows
+  const show = {
+    task: ['e-when', 'e-time-wrap', 'e-prio'], event: ['e-when', 'e-time-wrap', 'e-color'],
+    grocery: ['e-grocery'], habit: ['e-habit'], workout: ['e-when', 'e-workout', 'e-note-wrap']
+  }[kind];
+  for (const f of ['e-when', 'e-time-wrap', 'e-grocery', 'e-prio', 'e-color', 'e-habit', 'e-workout', 'e-note-wrap']) $(f).hidden = !show.includes(f);
   document.querySelector('#e-prio .seg').innerHTML = prioPills(item.priority || 'none');
   document.querySelector('#e-color .swatches').innerHTML = colorDots(item.color || 'sky');
   editDlg.showModal();
@@ -640,6 +891,18 @@ document.addEventListener('click', e => {
     case 'meal': return openMeal(b.dataset.date, b.dataset.slot);
     case 'close': b.closest('dialog')?.close(); return;
     case 'toggle': item.done = !item.done; break;
+    case 'habit': toggleHabit(id, b.dataset.date); break;
+    case 'water': state.water[t] = Math.max(0, waterToday() + +b.dataset.n); break;
+    case 'water-set': state.water[t] = waterToday() === +b.dataset.v ? +b.dataset.v - 1 : +b.dataset.v; break;
+    case 'water-goal': state.settings.waterGoal = Math.min(20, Math.max(1, state.settings.waterGoal + +b.dataset.n)); break;
+    case 'fit-goal': state.settings.fitGoal = Math.min(1500, Math.max(15, state.settings.fitGoal + +b.dataset.n)); break;
+    case 'again': {
+      const copy = { ...item, id: uid(), date: t };
+      delete copy.sample;
+      state.workouts.push(copy);
+      showToast(`Logged ${item.title} for today`);
+      break;
+    }
     case 'to-today': item.date = t; break;
     case 'tomorrow': item.date = addDays(t, 1); break;
     case 'dup': {
@@ -673,6 +936,8 @@ document.addEventListener('click', e => {
       break;
     case 'all-today': state.tasks.forEach(x => { if (!x.done && x.date < t) x.date = t; }); break;
     case 'week': ui.week = +b.dataset.n ? addDays(ui.week, 7 * +b.dataset.n) : weekStart(t); break;
+    case 'hweek': ui.hweek = +b.dataset.n ? addDays(ui.hweek, 7 * +b.dataset.n) : weekStart(t); break;
+    case 'fweek': ui.fweek = +b.dataset.n ? addDays(ui.fweek, 7 * +b.dataset.n) : weekStart(t); break;
     case 'mweek': ui.mweek = +b.dataset.n ? addDays(ui.mweek, 7 * +b.dataset.n) : weekStart(t); break;
     case 'month':
       ui.month = +b.dataset.n ? addMonths(ui.month, +b.dataset.n) : monthStart(t);
@@ -714,6 +979,13 @@ document.addEventListener('click', e => {
     }
     case 'clear-examples':
       for (const k of Object.values(LISTS)) state[k] = state[k].filter(x => !x.sample);
+      { // forget the ticks that belonged to example habits
+        const kept = new Set(state.habits.map(h => h.id));
+        for (const d in state.habitLog) {
+          state.habitLog[d] = state.habitLog[d].filter(hid => kept.has(hid));
+          if (!state.habitLog[d].length) delete state.habitLog[d];
+        }
+      }
       showToast('Examples cleared. This planner is all yours now.');
       break;
     default: return;
@@ -750,6 +1022,13 @@ document.addEventListener('submit', e => {
 
   if (type === 'task') state.tasks.push({ id: uid(), title, date: f.dataset.date, time: d.time || '', priority: d.priority || 'none', done: false });
   if (type === 'event') state.events.push({ id: uid(), title, date: f.dataset.date, time: d.time || '', color: d.color || 'sky' });
+  if (type === 'habit') state.habits.push({ id: uid(), title, group: GROUP_IDS.includes(d.group) ? d.group : 'day' });
+  if (type === 'workout') {
+    const minutes = Math.round(+d.minutes);
+    if (!(minutes > 0)) { $('w-min').focus(); showToast('Add how many minutes'); return; }
+    state.workouts.push({ id: uid(), date: d.date || today(), title: capFirst(title), minutes: Math.min(minutes, 600), note: (d.note || '').trim() });
+    showToast(`Logged ${minutes} minutes of ${title}`);
+  }
   if (type === 'grocery') {
     const name = capFirst(title), same = findGrocery(name);
     if (same && !same.done) showToast(`${same.title} is already on your list`);
@@ -763,6 +1042,8 @@ document.addEventListener('submit', e => {
       if (kind === 'task') Object.assign(item, { date: d.date || item.date, time: d.time || '', priority: d.priority || 'none' });
       if (kind === 'event') Object.assign(item, { date: d.date || item.date, time: d.time || '', color: d.color || 'sky' });
       if (kind === 'grocery') Object.assign(item, { qty: (d.qty || '').trim(), cat: AISLE_IDS.includes(d.cat) ? d.cat : 'other' });
+      if (kind === 'habit') item.group = GROUP_IDS.includes(d.group) ? d.group : 'day';
+      if (kind === 'workout') Object.assign(item, { date: d.date || item.date, minutes: Math.round(+d.minutes) > 0 ? Math.min(Math.round(+d.minutes), 600) : item.minutes, note: (d.note || '').trim() });
       delete item.sample; // once you edit an example, it's yours
     }
     editDlg.close();
@@ -788,10 +1069,12 @@ document.addEventListener('keydown', e => {
   }
 });
 window.addEventListener('resize', closeMenu);
-window.addEventListener('scroll', closeMenu, { passive: true });
+// Close the menu on a real scroll, not the tiny nudge some phones do when you tap
+window.addEventListener('scroll', () => { if (Math.abs(scrollY - menuScroll) > 40) closeMenu(); }, { passive: true });
 
 // ---------- 7. Start the app ----------
 $('e-cat').innerHTML = aisleOptions();
+$('e-group').innerHTML = groupOptions();
 window.addEventListener('hashchange', route);
 // If the planner is open in two tabs, keep them in step
 window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); render(); } });

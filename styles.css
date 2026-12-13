@@ -118,7 +118,7 @@ h3 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 16px 0 8px;
 .icon:hover { background: var(--soft); color: var(--ink); }
 .pager { display: flex; align-items: center; gap: 6px; }
 
-input:not([type]), input[type=text], input[type=time], input[type=date], select, textarea {
+input:not([type]), input[type=text], input[type=time], input[type=date], input[type=number], select, textarea {
   width: 100%; height: 46px; padding: 0 14px;
   border: 1px solid var(--line); border-radius: 14px; background: var(--soft); font-size: 16px;
 }
@@ -133,6 +133,8 @@ input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 0; 
 .row > input:not([type]) { flex: 1 1 200px; }
 .row > input[type=time] { flex: 0 0 140px; width: 140px; }
 .row > input[name=qty] { flex: 0 0 90px; width: 90px; }
+.row > input[type=number] { flex: 0 0 96px; width: 96px; }
+.row > input[type=date] { flex: 1 1 150px; width: auto; }
 .row > select { flex: 1 1 160px; width: auto; }
 .end { justify-content: flex-end; }
 
@@ -285,6 +287,73 @@ input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 0; 
 .tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent-text); }
 .btn.danger { margin-right: auto; color: light-dark(#c8443c, #f08a82); }
 
+/* ---------- Habits page ---------- */
+.htrack { display: grid; grid-template-columns: minmax(150px, 1.5fr) repeat(7, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.hday { display: grid; justify-items: center; padding-bottom: 2px; font-size: 13px; line-height: 1.25; color: var(--muted); }
+.hday b { font-weight: 600; }
+.hday.now { color: var(--accent-text); }
+.hg { grid-column: 1 / -1; margin: 14px 0 2px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.hname { display: flex; align-items: center; gap: 2px; min-height: 44px; }
+.hname .tt { font-size: 15px; }
+.hcell {
+  justify-self: center; width: 100%; max-width: 44px; aspect-ratio: 1; padding: 0;
+  display: grid; place-items: center; border: 0; border-radius: 12px;
+  background: var(--soft); color: var(--accent-ink); cursor: pointer;
+}
+.hcell:hover { background: var(--line); }
+.hcell.on { background: var(--accent); }
+.hcell.now { box-shadow: inset 0 0 0 2px var(--accent-text); }
+.hcell:disabled { background: none; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
+.hform { margin: 18px 0 0; }
+.hform .row > select { flex: 0 1 190px; }
+
+.bignum { color: var(--muted); font-size: 15px; }
+.bignum b { margin-right: 4px; color: var(--ink); font-size: 36px; font-weight: 700; letter-spacing: -.02em; }
+.glasses { display: flex; flex-wrap: wrap; gap: 2px; margin: 10px 0 12px; }
+.glass { width: 36px; height: 48px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; cursor: pointer; }
+.glass:hover { background: var(--soft); }
+.glass path { fill: var(--soft); stroke: light-dark(#93a6b8, #6b7d8e); }
+.glass.on path { fill: var(--accent); stroke: var(--accent-text); }
+.goal-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.stepper { display: inline-flex; align-items: center; gap: 2px; }
+.stepper b { min-width: 3ch; text-align: center; color: var(--ink); font-size: 16px; }
+
+.streaks { display: grid; gap: 6px; }
+.streaks li { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border-radius: 14px; background: var(--soft); }
+.streaks b { min-width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 18px; }
+.streaks .tt { flex: 1; }
+
+/* Habit chips and water on the Today page */
+.hchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hchip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 10px;
+  border: 0; border-radius: 99px; background: var(--soft); font-size: 14px; font-weight: 600; cursor: pointer; text-align: left;
+}
+.hchip:hover { background: var(--line); }
+.dotc {
+  width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  border: 2px solid light-dark(#cfc9c1, #56524c); color: var(--accent-ink);
+}
+.dotc svg { opacity: 0; width: 12px; height: 12px; }
+.hchip.on { background: var(--accent-soft); }
+.hchip.on .dotc { background: var(--accent); border-color: var(--accent); }
+.hchip.on .dotc svg { opacity: 1; }
+.water-mini { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.water-mini b { color: var(--ink); }
+
+/* ---------- Fitness page ---------- */
+.goal-card { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+.goal-card .progress { height: 10px; margin: 12px 0 10px; }
+.goal-card .goal-row { border: 0; padding: 0; }
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fig { display: grid; gap: 2px; padding: 14px; border-radius: 14px; background: var(--soft); }
+.fig b { font-size: 28px; line-height: 1.1; letter-spacing: -.02em; }
+.fig span { font-size: 13px; color: var(--muted); }
+.wk-min { width: 56px; flex: none; display: grid; justify-items: center; font-size: 13px; line-height: 1.15; color: var(--muted); }
+.wk-min b { font-size: 18px; color: var(--ink); }
+.wk-list { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+form[data-form=workout] > .btn { justify-self: start; }
+
 /* ---------- Options menu, edit pop-up, toast ---------- */
 .menu {
   position: fixed; z-index: 20; min-width: 190px; padding: 6px;
@@ -349,7 +418,13 @@ dialog::backdrop { background: rgb(20 15 10 / .35); }
   .nav a { padding: 0 12px; }
   .nav svg { display: none; }
 }
+@media (max-width: 760px) {
+  .goal-card { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 640px) {
+  .htrack { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .hcorner { display: none; }
+  .hname { grid-column: 1 / -1; margin-top: 4px; }
   .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mgrid .mh { display: none; }
   .mday { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; padding: 12px 4px 2px; }

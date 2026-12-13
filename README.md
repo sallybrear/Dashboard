@@ -1,0 +1,27 @@
+# Planner dashboard
+
+A personal planner dashboard: a daily agenda, a weekly task board and a month calendar.
+Each buyer gets their own copy, and everything they type is saved in their own browser.
+There are no accounts and no servers to manage.
+
+## What each file does
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The skeleton: the menu, the page area, the edit pop-up |
+| `styles.css` | The look: colors, fonts, spacing, rounded cards. Colors are at the top. |
+| `app.js` | The behavior: adding tasks, ticking them off, the calendar, saving |
+
+## How to open it
+
+Double-click `index.html` and it opens in your web browser. That's it.
+
+## Roadmap
+
+- [x] Step 1: Foundation, Today, Tasks (week board), Calendar
+- [ ] Step 2: Meals and groceries
+- [ ] Step 3: Habits, self-care and fitness
+- [ ] Step 4: Notes and money
+- [ ] Step 5: Backup and restore, settings, your brand name and colors
+- [ ] Step 6: Put it online
+- [ ] Step 7: Set up selling

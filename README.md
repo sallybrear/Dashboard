@@ -2,7 +2,7 @@
 
 A personal planner dashboard: a daily agenda, a weekly task board, a month calendar,
 a weekly meal plan with a grocery list sorted by aisle, a habit and water tracker,
-and a fitness log with sets, reps and weight (in lb or kg) and personal bests.
+a fitness log with sets, reps and weight (in lb or kg) and personal bests, a notebook, and a money page with bill reminders and savings goals.
 Each buyer gets their own copy, and everything they type is saved in their own browser.
 There are no accounts and no servers to manage.
 
@@ -23,7 +23,7 @@ Double-click `index.html` and it opens in your web browser. That's it.
 - [x] Step 1: Foundation, Today, Tasks (week board), Calendar
 - [x] Step 2: Meals and groceries
 - [x] Step 3: Habits, self-care and fitness
-- [ ] Step 4: Notes and money
+- [x] Step 4: Notes and money
 - [ ] Step 5: Backup and restore, settings, your brand name and colors
 - [ ] Step 6: Put it online
 - [ ] Step 7: Set up selling

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planner dashboard</title>
-<meta name="claude:search" content="A personal planner dashboard with a daily agenda, a weekly task board, a month calendar, a weekly meal plan with a grocery list, a habit tracker with streaks and a water tracker, and a fitness log with a weekly goal, sets, reps and weight for strength workouts and personal bests. You add tasks, plan events and meals, tick off habits and log workouts. Soft, light, minimal look with white rounded cards and a pale blue accent. Similar to a digital planner, life dashboard or meal planner template.">
+<meta name="claude:search" content="A personal planner dashboard with a daily agenda, a weekly task board, a month calendar, a weekly meal plan with a grocery list, a habit tracker with streaks and a water tracker, a fitness log with a weekly goal, sets, reps and weight for strength workouts and personal bests, a searchable notebook, and a money page with bill reminders and savings goals. You add tasks, plan events and meals, tick off habits, log workouts, write notes and mark bills as paid. Soft, light, minimal look with white rounded cards and a pale blue accent. Similar to a digital planner, life dashboard or meal planner template.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
@@ -46,6 +46,14 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 6.5v11M17 6.5v11M3.5 9.5v5M20.5 9.5v5M7 12h10"/></svg>
         Fitness
       </a>
+      <a href="#notes" data-page="notes">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M8.5 13h7M8.5 16.5h4.5"/></svg>
+        Notes
+      </a>
+      <a href="#money" data-page="money">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.5" width="18" height="13" rx="3"/><path d="M3.5 7l11.2-3.2a1.5 1.5 0 0 1 1.9 1.4v1.3M16 13h2"/></svg>
+        Money
+      </a>
     </nav>
     <p class="saved">Saved in this browser</p>
   </aside>
@@ -57,19 +65,30 @@
 <!-- The small "..." options menu -->
 <div id="menu" class="menu" role="menu" hidden></div>
 
-<!-- Pop-up for editing a task, event, grocery item, habit or workout -->
+<!-- Pop-up for editing a task, event, grocery item, habit, workout, bill or savings goal -->
 <dialog id="edit" aria-labelledby="edit-h">
   <form class="dlg" data-form="edit">
     <h2 id="edit-h">Edit task</h2>
     <label class="fld">Name
       <input id="e-title" name="title" autocomplete="off">
     </label>
+    <div class="row" id="e-money">
+      <label class="fld" id="e-amt-wrap"><span id="e-amt-l">Amount</span>
+        <input id="e-amt" name="amount" type="number" min="0" step="any" inputmode="decimal">
+      </label>
+      <label class="fld" id="e-saved-wrap"><span id="e-saved-l">Saved so far</span>
+        <input id="e-saved" name="saved" type="number" min="0" step="any" inputmode="decimal">
+      </label>
+    </div>
     <div class="row" id="e-when">
-      <label class="fld">Date
+      <label class="fld"><span id="e-date-l">Date</span>
         <input id="e-date" name="date" type="date">
       </label>
       <label class="fld" id="e-time-wrap">Time (optional)
         <input id="e-time" name="time" type="time">
+      </label>
+      <label class="fld" id="e-repeat-wrap">Repeats
+        <select id="e-repeat" name="repeat"></select>
       </label>
     </div>
     <div class="row" id="e-grocery">

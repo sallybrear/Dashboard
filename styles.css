@@ -576,3 +576,6 @@ form[data-form=bill] > .btn, form[data-form=goal] > .btn { justify-self: start; 
   .back { padding: 0 12px; }
   .back svg { margin: 0; }
 }
+
+/* Add-task form placed under the list (Today page) */
+.add.below { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }

@@ -741,8 +741,8 @@ function Today() {
     <div class="stack">
       <section class="card">
         <div class="card-h"><h2>Today's agenda</h2></div>
-        ${taskForm('today-title', t)}
-        <ul class="list">${list.map(x => taskItem(x)).join('') || '<li class="empty">Nothing planned yet. Add your first task above.</li>'}</ul>
+        <ul class="list">${list.map(x => taskItem(x)).join('') || '<li class="empty">Nothing planned yet. Add your first task below.</li>'}</ul>
+        ${taskForm('today-title', t).replace('class="add"', 'class="add below"')}
       </section>
       <section class="card">
         <div class="card-h"><h2>Today's meals</h2><a class="link" href="#meals">Meal plan</a></div>

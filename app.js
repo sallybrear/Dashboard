@@ -77,7 +77,7 @@ function examples() {
     events: [
       event('Yoga class', on(-3), '18:00', 'sage'),
       event('Study group', on(3), '16:00', 'sky'),
-      event('Birthday dinner', on(5), '19:30', 'rose'),
+      event('Birthday dinner', on(5), '19:30', 'lilac'),
       event('Dentist', on(9), '11:00', 'sand')
     ]
   };
@@ -91,7 +91,7 @@ const ui = { page: 'today', week: weekStart(today()), month: monthStart(today())
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PRIOS = ['high', 'medium', 'low', 'none'];
 const PRIO_NAME = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
-const COLORS = ['rose', 'sage', 'sky', 'sand', 'lilac'];
+const COLORS = ['sky', 'sage', 'lilac', 'sand', 'rose']; // first one is the default
 const rank = { high: 0, medium: 1, low: 2, none: 3 };
 
 const icon = {
@@ -122,7 +122,7 @@ function taskItem(t, opt = {}) {
 }
 
 function eventItem(e) {
-  const c = COLORS.includes(e.color) ? e.color : 'rose';
+  const c = COLORS.includes(e.color) ? e.color : 'sky';
   return `<li class="ev c-${c}" data-id="${esc(e.id)}" data-kind="event">
     <span class="sw" aria-hidden="true"></span>
     <div class="tb"><span class="tt">${esc(e.title)}</span><span class="meta"><span>${e.time ? esc(fmtTime(e.time)) : 'All day'}</span></span></div>
@@ -132,7 +132,7 @@ function eventItem(e) {
 
 const prioPills = (checked = 'none') => PRIOS.map(p =>
   `<label><input type="radio" name="priority" value="${p}"${p === checked ? ' checked' : ''}><span><i class="dot p-${p}"></i>${PRIO_NAME[p]}</span></label>`).join('');
-const colorDots = (checked = 'rose') => COLORS.map(c =>
+const colorDots = (checked = 'sky') => COLORS.map(c =>
   `<label><input type="radio" name="color" value="${c}"${c === checked ? ' checked' : ''}><span class="sw c-${c}"></span><span class="sr">${c}</span></label>`).join('');
 
 // Big form (title, time, priority) or quick form (just a title, press Enter)
@@ -265,7 +265,7 @@ function Month() {
     const name = `${fmt(d, { weekday: 'long', month: 'long', day: 'numeric' })}, ${ev.length} events, ${open} open tasks`;
     return `<button class="${cls}" data-act="pick" data-date="${d}" aria-pressed="${d === s}" aria-label="${esc(name)}">
       <span class="num">${parse(d).getDate()}</span>
-      <span class="chips">${ev.slice(0, 2).map(e => `<span class="chip c-${COLORS.includes(e.color) ? e.color : 'rose'}">${esc(e.title)}</span>`).join('')}${ev.length > 2 ? `<span class="more">+${ev.length - 2} more</span>` : ''}</span>
+      <span class="chips">${ev.slice(0, 2).map(e => `<span class="chip c-${COLORS.includes(e.color) ? e.color : 'sky'}">${esc(e.title)}</span>`).join('')}${ev.length > 2 ? `<span class="more">+${ev.length - 2} more</span>` : ''}</span>
       ${open ? `<span class="tc">${open} task${open > 1 ? 's' : ''}</span>` : ''}
     </button>`;
   }).join('');
@@ -379,7 +379,7 @@ function openEdit(kind, item) {
   document.getElementById('e-prio').hidden = !isTask;
   document.getElementById('e-color').hidden = isTask;
   document.querySelector('#e-prio .seg').innerHTML = prioPills(item.priority || 'none');
-  document.querySelector('#e-color .swatches').innerHTML = colorDots(item.color || 'rose');
+  document.querySelector('#e-color .swatches').innerHTML = colorDots(item.color || 'sky');
   dlg.showModal();
   document.getElementById('e-title').focus();
 }
@@ -449,12 +449,12 @@ document.addEventListener('submit', e => {
   if (!title) { f.querySelector('[name=title]')?.focus(); return; }
 
   if (type === 'task') state.tasks.push({ id: uid(), title, date: f.dataset.date, time: d.time || '', priority: d.priority || 'none', done: false });
-  if (type === 'event') state.events.push({ id: uid(), title, date: f.dataset.date, time: d.time || '', color: d.color || 'rose' });
+  if (type === 'event') state.events.push({ id: uid(), title, date: f.dataset.date, time: d.time || '', color: d.color || 'sky' });
   if (type === 'edit') {
     const kind = dlg.dataset.kind, item = find(kind, dlg.dataset.id);
     if (item) {
       Object.assign(item, { title, date: d.date || item.date, time: d.time || '' },
-        kind === 'task' ? { priority: d.priority || 'none' } : { color: d.color || 'rose' });
+        kind === 'task' ? { priority: d.priority || 'none' } : { color: d.color || 'sky' });
       delete item.sample; // once you edit an example, it's yours
     }
     dlg.close();

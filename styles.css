@@ -352,7 +352,32 @@ input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 0; 
 .wk-min { width: 56px; flex: none; display: grid; justify-items: center; font-size: 13px; line-height: 1.15; color: var(--muted); }
 .wk-min b { font-size: 18px; color: var(--ink); }
 .wk-list { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-form[data-form=workout] > .btn { justify-self: start; }
+
+/* Sets, reps and weight */
+.ex-wrap { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--soft); }
+.ex-head, .ex-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px 78px 40px; gap: 6px; align-items: center; }
+.ex-head { padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.ex-rows { display: grid; gap: 6px; }
+.ex-rows:empty { display: none; }
+.ex-row input { padding: 0 10px; background: var(--card); color: var(--ink); }
+.ex-row input[type=number] { padding: 0 8px; appearance: textfield; -moz-appearance: textfield; }
+.ex-row input::-webkit-inner-spin-button, .ex-row input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ex-row .icon { width: 40px; }
+.ex-wrap > .btn { justify-self: start; }
+.ex-list { display: grid; gap: 3px; margin-top: 6px; font-size: 14px; }
+.pb { display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; line-height: 20px; vertical-align: 1px; }
+.wk { align-items: flex-start; }
+.wk .wk-min { padding-top: 8px; }
+.card-note { font-size: 13px; color: var(--muted); text-align: right; }
+.pbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.pbs li { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: var(--soft); }
+.pbs b { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+.pbs .meta { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 520px) { .card-note { display: none; } .pbs { grid-template-columns: 1fr 1fr; } .pbs li { padding: 10px 12px; } .pbs b { font-size: 19px; } }
+.unit-pick { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.toggle { display: inline-flex; padding: 3px; border-radius: 99px; background: var(--soft); }
+.toggle button { min-width: 46px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 99px; background: none; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
+.toggle button[aria-pressed=true] { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
 
 /* ---------- Options menu, edit pop-up, toast ---------- */
 .menu {
@@ -420,6 +445,11 @@ dialog::backdrop { background: rgb(20 15 10 / .35); }
 }
 @media (max-width: 760px) {
   .goal-card { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .ex-head { display: none; }
+  .ex-row { grid-template-columns: repeat(3, minmax(0, 1fr)) 40px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .ex-row input[name=ex-name] { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
   .htrack { grid-template-columns: repeat(7, minmax(0, 1fr)); }

@@ -2,7 +2,7 @@
 
 A personal planner dashboard: a daily agenda, a weekly task board, a month calendar,
 a weekly meal plan with a grocery list sorted by aisle, a habit and water tracker,
-and a fitness log.
+and a fitness log with sets, reps and weight (in lb or kg) and personal bests.
 Each buyer gets their own copy, and everything they type is saved in their own browser.
 There are no accounts and no servers to manage.
 

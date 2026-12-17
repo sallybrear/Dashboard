@@ -71,7 +71,7 @@ const CURRENCIES = [
   ['ZAR', 'South African rand (R)'], ['AED', 'UAE dirham (AED)']
 ];
 // Every kind of item and the list it's saved in
-const LISTS = { task: 'tasks', event: 'events', grocery: 'groceries', meal: 'meals', habit: 'habits', workout: 'workouts', note: 'notes', notecat: 'noteCats', bill: 'bills', goal: 'goals' };
+const LISTS = { task: 'tasks', event: 'events', grocery: 'groceries', meal: 'meals', habit: 'habits', workout: 'workouts', note: 'notes', notecat: 'noteCats', bill: 'bills', goal: 'goals', board: 'boards', vision: 'vision' };
 
 // Words that tell us which aisle an item belongs in. Longer matches win,
 // so "peanut butter" goes to Pantry even though "butter" is a Dairy word.
@@ -105,7 +105,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 function freshExamples() {
   const d = examples();
-  Object.assign(d, exampleNoteCats(d.notes));
+  Object.assign(d, exampleNoteCats(d.notes), exampleVision());
   return d;
 }
 
@@ -142,7 +142,9 @@ function upgrade(d) {
     d.noteCats = noteCats;
     d.notes = notes;
   }
-  d.version = 6;
+  d.boards ||= [];
+  if (v < 7 && stillHasExamples && !d.boards.length) Object.assign(d, exampleVision()); // version 7 added the vision board
+  d.version = 7;
   for (const k of Object.values(LISTS)) d[k] ||= [];
   d.bills.forEach(b => { b.paid ||= {}; });
   d.habitLog ||= {};
@@ -284,6 +286,41 @@ function exampleMoney() {
   };
 }
 
+// Soft example pictures, drawn in code, so buyers see how a board looks
+const ART = {
+  sunrise: [400, 500, `<defs><linearGradient id="a" x2="0" y2="1"><stop offset="0" stop-color="#cfe3f4"/><stop offset="1" stop-color="#f6ead8"/></linearGradient></defs>
+    <rect width="400" height="500" fill="url(#a)"/><circle cx="250" cy="255" r="58" fill="#f8d9a6"/>
+    <path d="M0 330Q110 262 220 318T400 300V500H0Z" fill="#c9dcc4"/><path d="M0 395Q150 335 290 392T400 380V500H0Z" fill="#a8c4a6"/>`],
+  sea: [400, 300, `<defs><linearGradient id="a" x2="0" y2="1"><stop offset="0" stop-color="#d4e6f5"/><stop offset="1" stop-color="#f1f5f8"/></linearGradient></defs>
+    <rect width="400" height="300" fill="url(#a)"/><circle cx="295" cy="118" r="38" fill="#f7dcb0"/><rect y="165" width="400" height="135" fill="#a8cbe8"/>
+    <path d="M30 200h70M180 192h90M300 214h60M90 236h80" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/><path d="M0 262Q200 232 400 266V300H0Z" fill="#efe1c9"/>`],
+  peak: [400, 520, `<defs><linearGradient id="a" x2="0" y2="1"><stop offset="0" stop-color="#e2ddf0"/><stop offset="1" stop-color="#f4f0f6"/></linearGradient></defs>
+    <rect width="400" height="520" fill="url(#a)"/><path d="M-20 520L140 220L222 352L296 262L440 520Z" fill="#bdb6d9"/>
+    <path d="M140 220L112 272L138 262L162 282ZM296 262L276 298L296 290L316 304Z" fill="#fff"/><path d="M0 450Q200 395 400 455V520H0Z" fill="#a8c4a6"/>`],
+  home: [400, 400, `<rect width="400" height="400" fill="#f4ead9"/><path d="M0 312Q200 286 400 312V400H0Z" fill="#c9dcc4"/>
+    <rect x="128" y="190" width="150" height="122" rx="6" fill="#fff"/><path d="M114 196L203 120L292 196Z" fill="#a8cbe8"/>
+    <rect x="186" y="246" width="36" height="66" rx="4" fill="#dcc4a4"/><rect x="146" y="214" width="30" height="28" rx="4" fill="#d4e6f5"/><rect x="232" y="214" width="30" height="28" rx="4" fill="#d4e6f5"/>
+    <rect x="318" y="246" width="8" height="58" fill="#c3a888"/><circle cx="322" cy="234" r="30" fill="#a8c4a6"/>`],
+  bloom: [400, 500, `<rect width="400" height="500" fill="#e6efe2"/><path d="M200 330V170" stroke="#8fb08f" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="158" cy="232" rx="46" ry="20" transform="rotate(-30 158 232)" fill="#a8c4a6"/><ellipse cx="244" cy="200" rx="48" ry="20" transform="rotate(28 244 200)" fill="#a8c4a6"/>
+    <ellipse cx="164" cy="168" rx="38" ry="16" transform="rotate(-40 164 168)" fill="#8fb08f"/><circle cx="200" cy="152" r="22" fill="#f8d9a6"/>
+    <path d="M140 330H260L246 420H154Z" fill="#e2c6a6"/>`],
+  path: [400, 520, `<defs><linearGradient id="a" x2="0" y2="1"><stop offset="0" stop-color="#d9e8f5"/><stop offset="1" stop-color="#f4f1ea"/></linearGradient></defs>
+    <rect width="400" height="520" fill="url(#a)"/><path d="M0 250Q120 215 230 248T400 236V520H0Z" fill="#c9dcc4"/>
+    <path d="M0 300Q170 268 400 310V520H0Z" fill="#b5ceb2"/><path d="M196 252C220 300 120 340 170 400S330 470 300 520H150C190 470 60 420 110 380S210 300 192 252Z" fill="#efe1c9"/>`]
+};
+const artCache = {};
+const artURL = k => artCache[k] ||= 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ART[k][0]} ${ART[k][1]}">${ART[k][2]}</svg>`);
+function exampleVision() {
+  const goals = { id: uid(), title: 'Goals', sample: true }, travel = { id: uid(), title: 'Travel', sample: true };
+  const pic = (board, art, caption) => ({ id: uid(), board: board.id, art, caption, w: ART[art][0], h: ART[art][1], sample: true });
+  return {
+    boards: [goals, travel],
+    vision: [pic(goals, 'path', 'Run my first half marathon'), pic(goals, 'sunrise', 'Slow, calm mornings'), pic(goals, 'home', 'A cozy home of my own'),
+      pic(goals, 'bloom', 'Grow my savings'), pic(travel, 'sea', 'A week by the sea'), pic(travel, 'peak', 'Hike in the mountains')]
+  };
+}
+
 let state = load();
 save();
 const ui = {
@@ -296,7 +333,8 @@ const ui = {
   fweek: weekStart(today()),    // which week the Fitness page shows
   note: null,                   // which note is open on the Notes page
   noteQuery: '',                // what's typed in the notes search box
-  noteCat: 'all'                // which category tab is picked on the Notes page
+  noteCat: 'all',               // which category tab is picked on the Notes page
+  board: null                   // which board is open on the Vision board page
 };
 
 // ---------- 4. Small building blocks ----------
@@ -737,6 +775,7 @@ function Today() {
     <div class="ring" style="--p:${pct}" role="img" aria-label="${done} of ${list.length} tasks done today"><b>${done}/${list.length}</b><span>done</span></div>
   </header>
   ${banner()}
+  ${visionStrip()}
   <div class="cols">
     <div class="stack">
       <section class="card">
@@ -1206,13 +1245,214 @@ function Money() {
   </div>`;
 }
 
-const pages = { today: Today, tasks: Week, calendar: Month, meals: Meals, habits: Habits, fitness: Fitness, notes: Notes, money: Money };
+// ---------- Vision board ----------
+// Photos are too big for normal saving, so they're kept in the browser's photo storage (IndexedDB).
+// The planner data only remembers each photo's name, caption, board and shape.
+const PHOTO_DB = 'planner-photos';
+let photoDB = null;
+const photoMem = new Map();   // used only if this browser won't store photos
+const photoURL = new Map();   // photos already loaded, ready to show
+const photoLoading = new Map();
+function photoStore(mode, fn) {
+  photoDB ||= new Promise((res, rej) => {
+    const r = indexedDB.open(PHOTO_DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('blocked'));
+  });
+  return photoDB.then(db => new Promise((res, rej) => {
+    const tx = db.transaction('photos', mode), req = fn(tx.objectStore('photos'));
+    tx.oncomplete = () => res(req?.result);
+    tx.onerror = tx.onabort = () => rej(tx.error);
+  }));
+}
+async function putPhoto(key, blob) {
+  photoURL.set(key, URL.createObjectURL(blob));
+  try { await photoStore('readwrite', s => s.put(blob, key)); return true; }
+  catch (e) { photoMem.set(key, blob); return false; }
+}
+function photoSrc(key) {
+  if (photoURL.has(key)) return Promise.resolve(photoURL.get(key));
+  if (!photoLoading.has(key)) {
+    photoLoading.set(key, (photoMem.has(key) ? Promise.resolve(photoMem.get(key)) : photoStore('readonly', s => s.get(key)))
+      .then(blob => { if (!blob) return null; const u = URL.createObjectURL(blob); photoURL.set(key, u); return u; })
+      .catch(() => null));
+  }
+  return photoLoading.get(key);
+}
+// Fill in photos that weren't loaded yet when the page was drawn
+function showPhotos() {
+  view.querySelectorAll('img[data-img]:not([src])').forEach(el => {
+    photoSrc(el.dataset.img).then(u => {
+      if (u) el.src = u;
+      else el.closest('.vimg, .vs')?.classList.add('missing');
+    });
+  });
+}
+// Tidy up: forget stored photos that nothing uses any more (deleted ones)
+function tidyPhotos() {
+  photoStore('readonly', s => s.getAllKeys()).then(keys => {
+    const used = new Set(state.vision.map(v => v.img));
+    const gone = (keys || []).filter(k => !used.has(k));
+    if (gone.length) return photoStore('readwrite', s => { gone.forEach(k => s.delete(k)); });
+  }).catch(() => {});
+}
+
+// Shrink a photo before saving it, so hundreds of photos still fit
+function shrinkPhoto(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(url);
+      const s = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+      const w = Math.max(1, Math.round(im.naturalWidth * s)), h = Math.max(1, Math.round(im.naturalHeight * s));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; // see-through screenshots get a white background
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(im, 0, 0, w, h);
+      c.toBlob(b => b ? res({ blob: b, w, h }) : rej(new Error('save')), 'image/jpeg', 0.86);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('open')); };
+    im.src = url;
+  });
+}
+
+async function addPhotos(files) {
+  const pics = [...files].filter(f => /^image\//.test(f.type));
+  if (!pics.length) return showToast("That isn't a photo. Try a JPG, PNG or a screenshot.");
+  let board = find('board', ui.board) || state.boards[0];
+  if (!board) state.boards.push(board = { id: uid(), title: 'My vision board' });
+  ui.board = board.id;
+  if (pics.length > 1) showToast(`Adding ${pics.length} photos...`);
+  let added = 0, kept = true;
+  for (const f of pics) {
+    try {
+      const { blob, w, h } = await shrinkPhoto(f);
+      const key = 'p-' + uid();
+      if (!await putPhoto(key, blob)) kept = false;
+      state.vision.push({ id: uid(), board: board.id, img: key, caption: '', w, h });
+      added++;
+    } catch (e) { /* skip a photo the browser can't open */ }
+  }
+  if (!added) return showToast("Couldn't open that photo. Try a JPG or PNG.");
+  delete board.sample; // a board with your own photos is yours
+  save();
+  if (ui.page === 'vision') render(); else location.hash = '#vision';
+  const skipped = pics.length - added;
+  showToast(!kept ? "This browser won't keep photos, so they'll be gone when you close it."
+    : `Added ${plural(added, 'photo')} to ${board.title}.${skipped ? ` ${plural(skipped, 'file')} couldn't be opened.` : ' Tap a photo to add a caption.'}`);
+}
+
+// The picture itself: an example drawing, or one of your photos
+function photoTag(x, cls = '') {
+  const alt = esc(x.caption || 'Vision board photo');
+  if (x.art) return `<img src="${artURL(x.art)}" alt="${alt}"${cls}>`;
+  const u = photoURL.get(x.img);
+  return `<img ${u ? `src="${u}" ` : ''}data-img="${esc(x.img)}" alt="${alt}"${cls}>`;
+}
+const boardPhotos = id => state.vision.filter(v => v.board === id);
+// Which board shows on the Today page: the one you picked, or else the first
+function todayBoard() {
+  const s = state.settings.todayBoard;
+  return s === 'none' ? null : find('board', s) || state.boards[0] || null;
+}
+const grip = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g></svg>';
+
+function Vision() {
+  if (!find('board', ui.board)) ui.board = state.boards[0]?.id || null;
+  const b = find('board', ui.board), pics = b ? boardPhotos(b.id) : [];
+  const onToday = b && todayBoard()?.id === b.id;
+  return `
+  <header class="head">
+    <div><p class="sub">${plural(state.vision.length, 'photo')} on ${plural(state.boards.length, 'board')}</p><h1>Vision board</h1></div>
+    <button class="btn" data-act="add-photos">${icon.plus}Add photos</button>
+  </header>
+  ${banner()}
+  <section class="card vcard">
+    <div class="cat-tabs" role="group" aria-label="Boards">
+      ${state.boards.map(x => `<button class="cat-tab" data-act="board" data-v="${esc(x.id)}" aria-pressed="${x.id === ui.board}">${esc(x.title)}<span class="bn">${boardPhotos(x.id).length}</span></button>`).join('')}
+      <button class="cat-tab add-cat" data-act="new-board">+ Board</button>
+    </div>
+    ${b ? `<div class="cat-edit" data-id="${esc(b.id)}" data-kind="board"><span>${esc(b.title)}</span>
+      <button class="btn ghost sm" data-act="board-today" aria-pressed="${onToday}">${onToday ? `${icon.check}On Today` : 'Show on Today'}</button>
+      <button class="btn ghost sm" data-act="edit">Rename</button><button class="btn ghost sm" data-act="delete">Delete</button></div>` : ''}
+    ${pics.length ? `<div class="vboard" id="vboard">${pics.map(x => `
+      <figure class="vitem" data-id="${esc(x.id)}" data-kind="vision" style="--ar:${x.w}/${x.h}"><div class="vin">
+        <button class="vimg" data-act="photo" aria-label="Open photo${x.caption ? `: ${esc(x.caption)}` : ''}">${photoTag(x, ' draggable="false"')}</button>
+        <span class="vgrip" title="Drag to move" aria-hidden="true">${grip}</span>
+        ${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}
+      </div></figure>`).join('')}</div>
+      <p class="vhint">Drag the dots to move a photo. You can also paste a screenshot here.</p>`
+    : `<button class="vdrop" data-act="add-photos">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.8"/><path d="M21 15.5l-5-5-9 9.5"/></svg>
+        <b>${b ? 'Add photos or screenshots' : 'Start your vision board'}</b>
+        <span>Choose them from your device, drop them here, or paste a screenshot.</span>
+      </button>`}
+  </section>`;
+}
+
+// A few photos on the Today page, a different few each day
+function visionStrip() {
+  const b = todayBoard(), pics = b ? boardPhotos(b.id) : [];
+  if (!pics.length) return '';
+  const n = Math.min(5, pics.length), start = Math.floor(Date.parse(today()) / 864e5) % pics.length;
+  const show = Array.from({ length: n }, (_, i) => pics[(start + i) % pics.length]);
+  return `<section class="card vstrip-card">
+    <div class="card-h"><h2>${esc(b.title)}</h2><a class="link" href="#vision" data-act="open-board" data-v="${esc(b.id)}">Vision board</a></div>
+    <div class="vstrip">${show.map(x => `<a class="vs" href="#vision" data-act="open-board" data-v="${esc(b.id)}" style="--ar:${x.w}/${x.h}">${photoTag(x)}${x.caption ? `<span>${esc(x.caption)}</span>` : ''}</a>`).join('')}</div>
+  </section>`;
+}
+
+// Collage: each photo takes as many thin rows as its height needs, so they fit together
+function layoutBoard() {
+  const g = $('vboard');
+  if (!g) return;
+  for (const el of g.children) el.style.gridRowEnd = `span ${Math.ceil((el.firstElementChild.offsetHeight + 14) / 6)}`;
+}
+let boardSize = null;
+function watchBoard() {
+  const g = $('vboard');
+  if (!g || !window.ResizeObserver) return;
+  boardSize ||= new ResizeObserver(() => layoutBoard());
+  boardSize.disconnect();
+  boardSize.observe(g);
+}
+
+// The photo pop-up: a bigger view, caption, board, move and delete
+function openPhoto(id) {
+  const x = find('vision', id);
+  if (!x) return;
+  photoDlg.dataset.id = id;
+  $('p-pic').innerHTML = photoTag(x);
+  showPhotosIn($('p-pic'));
+  $('p-cap').value = x.caption || '';
+  $('p-board').innerHTML = state.boards.map(b => `<option value="${esc(b.id)}"${b.id === x.board ? ' selected' : ''}>${esc(b.title)}</option>`).join('');
+  $('p-board-wrap').hidden = state.boards.length < 2;
+  photoMoveButtons();
+  if (!photoDlg.open) photoDlg.showModal();
+  $('p-cap').focus();
+}
+function photoMoveButtons() {
+  const x = find('vision', photoDlg.dataset.id), pics = boardPhotos(x.board), i = pics.indexOf(x);
+  $('p-prev').disabled = i <= 0;
+  $('p-next').disabled = i >= pics.length - 1;
+}
+function showPhotosIn(root) {
+  root.querySelectorAll('img[data-img]:not([src])').forEach(el =>
+    photoSrc(el.dataset.img).then(u => { if (u) el.src = u; }));
+}
+
+const pages = { today: Today, tasks: Week, calendar: Month, meals: Meals, habits: Habits, fitness: Fitness, notes: Notes, money: Money, vision: Vision };
 
 // ---------- Drawing the current page ----------
 const view = $('view');
 const menu = $('menu');
 const editDlg = $('edit');
 const mealDlg = $('meal-dlg');
+const photoDlg = $('photo-dlg');
 const toast = $('toast');
 let refocus = null, scrollToPanel = false;
 
@@ -1231,6 +1471,8 @@ function render() {
   const key = refocus || focusKey();
   refocus = null;
   view.innerHTML = pages[ui.page]();
+  showPhotos();
+  if (ui.page === 'vision') { layoutBoard(); watchBoard(); }
   document.querySelectorAll('.nav a').forEach(a =>
     a.dataset.page === ui.page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (key) view.querySelector(key)?.focus({ preventScroll: true });
@@ -1299,7 +1541,7 @@ function openEdit(kind, item) {
   if (kind !== 'notecat' || item.id) editDlg.dataset.assign = '';
   editDlg.dataset.id = item.id;
   editDlg.dataset.kind = kind;
-  $('edit-h').textContent = { task: 'Edit task', event: 'Edit event', grocery: 'Edit item', habit: 'Edit habit', workout: 'Edit workout', bill: 'Edit bill', goal: 'Edit goal', notecat: item.id ? 'Edit category' : 'New category' }[kind];
+  $('edit-h').textContent = { task: 'Edit task', event: 'Edit event', grocery: 'Edit item', habit: 'Edit habit', workout: 'Edit workout', bill: 'Edit bill', goal: 'Edit goal', notecat: item.id ? 'Edit category' : 'New category', board: item.id ? 'Rename board' : 'New board' }[kind];
   $('e-title').value = item.title;
   $('e-date').value = kind === 'bill' ? nextDue(item) || item.start : kind === 'goal' ? item.by || '' : item.date || '';
   $('e-date-l').textContent = kind === 'bill' ? 'Next due date' : kind === 'goal' ? 'Target date (optional)' : 'Date';
@@ -1320,7 +1562,7 @@ function openEdit(kind, item) {
     task: ['e-when', 'e-time-wrap', 'e-prio'], event: ['e-when', 'e-time-wrap', 'e-color'],
     grocery: ['e-grocery'], habit: ['e-habit'], workout: ['e-when', 'e-workout', 'e-note-wrap', 'e-ex-wrap'],
     bill: ['e-money', 'e-amt-wrap', 'e-when', 'e-repeat-wrap'], goal: ['e-money', 'e-amt-wrap', 'e-saved-wrap', 'e-when'],
-    notecat: ['e-color']
+    notecat: ['e-color'], board: []
   }[kind];
   for (const f of ['e-when', 'e-time-wrap', 'e-grocery', 'e-prio', 'e-color', 'e-habit', 'e-workout', 'e-note-wrap', 'e-ex-wrap', 'e-money', 'e-amt-wrap', 'e-saved-wrap', 'e-repeat-wrap']) $(f).hidden = !show.includes(f);
   document.querySelector('#e-prio .seg').innerHTML = prioPills(item.priority || 'none');
@@ -1370,6 +1612,41 @@ document.addEventListener('click', e => {
     case 'menu': return openMenu(b, id, kind);
     case 'edit': closeMenu(); return openEdit(kind, item);
     case 'meal': return openMeal(b.dataset.date, b.dataset.slot);
+    case 'add-photos': $('v-file').click(); return;
+    case 'new-board': return openEdit('board', { id: '', title: '' });
+    case 'open-board': ui.board = b.dataset.v; return; // the link then opens the Vision board page
+    case 'photo': return openPhoto(id);
+    case 'board': ui.board = b.dataset.v; refocus = `[data-act="board"][data-v="${b.dataset.v}"]`; break;
+    case 'board-today': {
+      const on = todayBoard()?.id === id;
+      state.settings.todayBoard = on ? 'none' : id;
+      showToast(on ? 'Photos are off the Today page. Pick "Show on Today" on any board to bring them back.' : `${item.title} now shows on your Today page`);
+      refocus = '[data-act="board-today"]';
+      break;
+    }
+    case 'photo-move': {
+      const x = find('vision', photoDlg.dataset.id);
+      if (!x) return;
+      const pics = boardPhotos(x.board), other = pics[pics.indexOf(x) + +b.dataset.n];
+      if (!other) return;
+      const i = state.vision.indexOf(x), j = state.vision.indexOf(other);
+      [state.vision[i], state.vision[j]] = [other, x];
+      save();
+      render();
+      photoMoveButtons();
+      b.disabled ? $(b.id === 'p-prev' ? 'p-next' : 'p-prev').focus() : b.focus();
+      return;
+    }
+    case 'photo-delete': {
+      const x = find('vision', photoDlg.dataset.id);
+      photoDlg.close();
+      if (!x) return;
+      const i = state.vision.indexOf(x);
+      state.vision.splice(i, 1);
+      undo = () => state.vision.splice(i, 0, x);
+      showToast(x.caption ? `Deleted "${x.caption}"` : 'Deleted the photo', true);
+      break;
+    }
     case 'close': b.closest('dialog')?.close(); return;
     case 'toggle': item.done = !item.done; break;
     case 'pay': {
@@ -1456,6 +1733,14 @@ document.addEventListener('click', e => {
       arr.splice(i, 1);
       undo = () => { arr.splice(i, 0, item); if (kind === 'note') ui.note = item.id; };
       if (kind === 'note' && ui.note === id) ui.note = null;
+      if (kind === 'board') { // its photos go with it (Undo brings them all back)
+        const gone = boardPhotos(id);
+        state.vision = state.vision.filter(v => v.board !== id);
+        ui.board = state.boards[0]?.id || null;
+        undo = () => { arr.splice(i, 0, item); state.vision.push(...gone); ui.board = id; };
+        showToast(`Deleted "${item.title}"${gone.length ? ` and its ${plural(gone.length, 'photo')}` : ''}`, true);
+        break;
+      }
       if (kind === 'notecat') { // its notes stay, just without a category
         const moved = state.notes.filter(n => n.cat === id);
         moved.forEach(n => { n.cat = ''; });
@@ -1526,6 +1811,7 @@ document.addEventListener('click', e => {
     case 'clear-examples':
       // keep example categories that your own notes are using
       state.noteCats.forEach(c => { if (state.notes.some(n => !n.sample && n.cat === c.id)) delete c.sample; });
+      state.boards.forEach(x => { if (state.vision.some(v => !v.sample && v.board === x.id)) delete x.sample; });
       for (const k of Object.values(LISTS)) state[k] = state[k].filter(x => !x.sample);
       state.notes.forEach(n => { if (n.cat && !catOf(n)) n.cat = ''; });
       ui.noteCat = 'all';
@@ -1568,6 +1854,23 @@ document.addEventListener('submit', e => {
   const title = (d.title || '').trim();
 
   if (type === 'meal') { saveMeal(title, d); save(); render(); return; }
+  if (type === 'photo') {
+    const x = find('vision', photoDlg.dataset.id);
+    photoDlg.close();
+    if (!x) return;
+    x.caption = (d.caption || '').trim().slice(0, 140);
+    delete x.sample;
+    if (d.board && d.board !== x.board && find('board', d.board)) { // moved to another board: it goes at the end
+      state.vision.splice(state.vision.indexOf(x), 1);
+      state.vision.push(x);
+      x.board = d.board;
+      delete find('board', d.board).sample;
+      showToast(`Moved to ${find('board', d.board).title}`);
+    }
+    save();
+    render();
+    return;
+  }
   if (type === 'deposit') {
     const g = find('goal', f.closest('[data-id]')?.dataset.id), amt = round2(+d.amount);
     if (!g) return;
@@ -1615,6 +1918,18 @@ document.addEventListener('submit', e => {
     else if (same) { same.done = false; showToast(`Moved ${same.title} back to your list`); }
     else state.groceries.push({ id: uid(), title: name, qty: (d.qty || '').trim(), cat: AISLE_IDS.includes(d.cat) ? d.cat : guessAisle(name), done: false });
   }
+  if (type === 'edit' && editDlg.dataset.kind === 'board' && !find('board', editDlg.dataset.id)) {
+    // a new board (or one with the same name you already have)
+    const name = capFirst(title);
+    let x = state.boards.find(v => v.title.toLowerCase() === name.toLowerCase());
+    if (!x) state.boards.push(x = { id: uid(), title: name });
+    ui.board = x.id;
+    refocus = `[data-act="board"][data-v="${x.id}"]`;
+    editDlg.close();
+    save();
+    render();
+    return;
+  }
   if (type === 'edit' && editDlg.dataset.kind === 'notecat' && !find('notecat', editDlg.dataset.id)) {
     // a new category (or one with the same name you already have)
     const name = capFirst(title);
@@ -1655,7 +1970,7 @@ document.addEventListener('submit', e => {
       delete item.sample; // once you edit an example, it's yours
     }
     editDlg.close();
-    refocus = kind === 'notecat' ? `[data-act="note-cat"][data-v="${editDlg.dataset.id}"]` : `[data-id="${editDlg.dataset.id}"] [data-act="menu"]`;
+    refocus = kind === 'board' ? `[data-act="board"][data-v="${editDlg.dataset.id}"]` : kind === 'notecat' ? `[data-act="note-cat"][data-v="${editDlg.dataset.id}"]` : `[data-id="${editDlg.dataset.id}"] [data-act="menu"]`;
   } else {
     refocus = '#' + CSS.escape(f.querySelector('[name=title]').id);
   }
@@ -1725,6 +2040,88 @@ window.addEventListener('resize', closeMenu);
 // Close the menu on a real scroll, not the tiny nudge some phones do when you tap
 window.addEventListener('scroll', () => { if (Math.abs(scrollY - menuScroll) > 40) closeMenu(); }, { passive: true });
 
+// ---------- Vision board: adding photos, dragging to reorder ----------
+$('v-file').addEventListener('change', e => { addPhotos(e.target.files); e.target.value = ''; });
+// Paste a screenshot (Ctrl+V or Cmd+V) while on the vision board
+document.addEventListener('paste', e => {
+  if (ui.page !== 'vision' || document.querySelector('dialog[open]')) return;
+  const files = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type));
+  if (!files.length) return;
+  e.preventDefault();
+  addPhotos(files);
+});
+// Drop photos from your computer onto the board
+const draggingFiles = e => ui.page === 'vision' && [...(e.dataTransfer?.types || [])].includes('Files');
+document.addEventListener('dragover', e => { if (draggingFiles(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+document.addEventListener('drop', e => {
+  document.body.classList.remove('dropping');
+  if (!draggingFiles(e)) return;
+  e.preventDefault();
+  addPhotos(e.dataTransfer.files);
+});
+
+// Drag a photo to a new spot: with a mouse anywhere on it, on a phone by the dots
+let drag = null;
+view.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.vitem');
+  if (!el || e.button > 0) return;
+  const byGrip = !!e.target.closest('.vgrip');
+  if (!byGrip && e.pointerType !== 'mouse') return;
+  drag = { el, x: e.clientX, y: e.clientY, on: false, last: null };
+  if (byGrip) { e.preventDefault(); startDrag(e); }
+});
+function startDrag(e) {
+  drag.on = true;
+  const img = drag.el.querySelector('img'), r = img.getBoundingClientRect(), w = Math.min(140, r.width);
+  drag.ghost = Object.assign(document.createElement('div'), { className: 'vghost' });
+  drag.ghost.append(img.cloneNode());
+  drag.ghost.style.width = w + 'px';
+  drag.dx = w / 2; drag.dy = w * r.height / r.width / 2;
+  document.body.append(drag.ghost);
+  drag.el.classList.add('lifted');
+  moveGhost(e);
+}
+function moveGhost(e) { drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px) rotate(-3deg)`; }
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.on) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    startDrag(e);
+  }
+  e.preventDefault();
+  moveGhost(e);
+  if (e.clientY < 70) scrollBy(0, -14);
+  else if (e.clientY > innerHeight - 70) scrollBy(0, 14);
+  const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.vitem');
+  if (!over || over === drag.el) { drag.last = null; return; }
+  if (over === drag.last) return; // wait until you leave it, so photos don't flip back and forth
+  drag.last = over;
+  const g = drag.el.parentNode, kids = [...g.children];
+  g.insertBefore(drag.el, kids.indexOf(drag.el) < kids.indexOf(over) ? over.nextSibling : over);
+  layoutBoard();
+}, { passive: false });
+function endDrag(keep) {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  if (!d.on) return;
+  d.ghost.remove();
+  // a drag isn't a tap, so don't open the photo
+  addEventListener('click', stopClick, true);
+  setTimeout(() => removeEventListener('click', stopClick, true), 80);
+  if (keep) {
+    const ids = [...d.el.parentNode.children].map(c => c.dataset.id);
+    const board = find('vision', ids[0])?.board;
+    state.vision = state.vision.filter(v => v.board !== board).concat(ids.map(i => find('vision', i)));
+    save();
+  }
+  render();
+}
+function stopClick(ev) { ev.stopPropagation(); ev.preventDefault(); removeEventListener('click', stopClick, true); }
+window.addEventListener('pointerup', () => endDrag(true));
+window.addEventListener('pointercancel', () => endDrag(false));
+
 // ---------- 7. Start the app ----------
 $('e-cat').innerHTML = aisleOptions();
 $('e-group').innerHTML = groupOptions();
@@ -1737,4 +2134,5 @@ let shownDay = today();
 setInterval(() => { if (today() !== shownDay) { shownDay = today(); render(); } }, 60000);
 
 route();
+setTimeout(tidyPhotos, 5000); // forget photos you deleted earlier
 }

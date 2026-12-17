@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planner dashboard</title>
-<meta name="claude:search" content="A personal planner dashboard with a daily agenda, a weekly task board, a month calendar, a weekly meal plan with a grocery list, a habit tracker with streaks and a water tracker, a fitness log with a weekly goal, sets, reps and weight for strength workouts and personal bests, a searchable notebook, and a money page with bill reminders and savings goals. You add tasks, plan events and meals, tick off habits, log workouts, write notes and mark bills as paid. Soft, light, minimal look with white rounded cards and a pale blue accent. Similar to a digital planner, life dashboard or meal planner template.">
+<meta name="claude:search" content="A personal planner dashboard with a daily agenda, a weekly task board, a month calendar, a weekly meal plan with a grocery list, a habit tracker with streaks and a water tracker, a fitness log with a weekly goal, sets, reps and weight for strength workouts and personal bests, a searchable notebook, a money page with bill reminders and savings goals, and a vision board for photos and screenshots with captions. You add tasks, plan events and meals, tick off habits, log workouts, write notes, mark bills as paid and pin photos to vision boards. Soft, light, minimal look with white rounded cards and a pale blue accent. Similar to a digital planner, life dashboard or meal planner template.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
@@ -53,6 +53,10 @@
       <a href="#money" data-page="money">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.5" width="18" height="13" rx="3"/><path d="M3.5 7l11.2-3.2a1.5 1.5 0 0 1 1.9 1.4v1.3M16 13h2"/></svg>
         Money
+      </a>
+      <a href="#vision" data-page="vision">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="M20.5 15l-4.5-4.5-8.5 9"/></svg>
+        Vision
       </a>
     </nav>
     <p class="saved">Saved in this browser</p>
@@ -146,6 +150,31 @@
     </div>
   </form>
 </dialog>
+
+<!-- Pop-up for one vision board photo: bigger view, caption, board, move, delete -->
+<dialog id="photo-dlg" class="photo-dlg" aria-labelledby="p-h">
+  <form class="dlg" data-form="photo">
+    <h2 id="p-h" class="sr">Photo</h2>
+    <div class="p-pic" id="p-pic"></div>
+    <label class="fld">Caption (optional)
+      <input id="p-cap" name="caption" maxlength="140" autocomplete="off" placeholder="Like &quot;Run a half marathon&quot;">
+    </label>
+    <label class="fld" id="p-board-wrap">Board
+      <select id="p-board" name="board"></select>
+    </label>
+    <div class="row p-move">
+      <button type="button" class="btn ghost sm" id="p-prev" data-act="photo-move" data-n="-1">Move earlier</button>
+      <button type="button" class="btn ghost sm" id="p-next" data-act="photo-move" data-n="1">Move later</button>
+    </div>
+    <div class="row end">
+      <button type="button" class="btn ghost danger" data-act="photo-delete">Delete</button>
+      <button type="button" class="btn ghost" data-act="close">Cancel</button>
+      <button class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+<!-- Picks photos from your device for the vision board -->
+<input type="file" id="v-file" accept="image/*" multiple hidden>
 
 <!-- Little message at the bottom ("Deleted. Undo") -->
 <div id="toast" class="toast" role="status" hidden></div>

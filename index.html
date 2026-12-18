@@ -19,7 +19,7 @@
       <span class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12.5l3.5 3.5 7.5-8"/></svg>
       </span>
-      <span>Planner</span>
+      <span class="brand-name">Planner</span>
     </a>
     <nav class="nav" aria-label="Sections">
       <a href="#today" data-page="today">
@@ -61,6 +61,10 @@
       <a href="#vision" data-page="vision">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="M20.5 15l-4.5-4.5-8.5 9"/></svg>
         Vision board
+      </a>
+      <a href="#settings" data-page="settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+        Settings
       </a>
     </nav>
     <p class="saved">Saved in this browser</p>
@@ -193,6 +197,19 @@
 <!-- Pick photos from your device: for Goals, and for the Vision board -->
 <input type="file" id="v-file" accept="image/*" multiple hidden>
 <input type="file" id="s-file" accept="image/*" multiple hidden>
+<input type="file" id="r-file" accept=".json,application/json" hidden>
+
+<!-- Asks before a backup replaces everything -->
+<dialog id="ask-dlg" aria-labelledby="ask-h">
+  <div class="dlg">
+    <h2 id="ask-h">Restore this backup?</h2>
+    <p id="ask-msg"></p>
+    <div class="row end">
+      <button type="button" class="btn ghost" data-act="close">Cancel</button>
+      <button type="button" class="btn" data-act="ask-yes">Restore</button>
+    </div>
+  </div>
+</dialog>
 
 <!-- Little message at the bottom ("Deleted. Undo") -->
 <div id="toast" class="toast" role="status" hidden></div>

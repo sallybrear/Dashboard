@@ -4,11 +4,14 @@
    2. Saving and loading
    3. Example data (shown the first time someone opens it)
    4. Small building blocks (task row, event row, forms)
-   5. Pages: Today, Tasks, Calendar, Meals, Habits, Fitness, Notes, Money
+   5. Pages: Today, Tasks, Calendar, Meals, Habits, Fitness, Notes, Money, Goals, Vision board, Settings
    6. Clicks, forms, menu, pop-ups, toast
    7. Start the app
    ========================================================= */
 {
+// YOUR PRODUCT NAME: change it here and it shows in the logo, the browser tab and backup file names.
+const BRAND = 'Planner';
+
 
 // ---------- 1. Date helpers ----------
 // Dates are stored as text like "2026-12-13" so they are easy to save and compare.
@@ -17,7 +20,8 @@ const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const today = () => ymd(new Date());
 const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
-const weekStart = s => addDays(s, -((parse(s).getDay() + 6) % 7)); // weeks start on Monday
+let weekStartsOn = 1; // 1 = Monday, 0 = Sunday (picked in Settings)
+const weekStart = s => addDays(s, -((parse(s).getDay() - weekStartsOn + 7) % 7));
 const monthStart = s => s.slice(0, 8) + '01';
 const addMonths = (s, n) => { const d = parse(s); return ymd(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
 const fmt = (s, o) => parse(s).toLocaleDateString(undefined, o);
@@ -35,7 +39,8 @@ const dayLabel = s => {
 };
 const greeting = () => {
   const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const name = (state.settings.name || '').trim();
+  return (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (name ? `, ${name}` : '');
 };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -156,7 +161,7 @@ function upgrade(d) {
   d.habitLog ||= {};
   d.water ||= {};
   const usesPounds = /-(US|LR|MM)$/i.test(navigator.language || '');
-  d.settings = { waterGoal: 8, fitGoal: 150, unit: usesPounds ? 'lb' : 'kg', currency: 'USD', ...d.settings };
+  d.settings = { waterGoal: 8, fitGoal: 150, unit: usesPounds ? 'lb' : 'kg', currency: 'USD', name: '', theme: 'auto', accent: 'blue', weekStart: 'mon', hidden: [], since: today(), lastBackup: '', ...d.settings };
   return d;
 }
 
@@ -408,6 +413,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const rank = { high: 0, medium: 1, low: 2, none: 3 };
 
 const icon = {
+  down: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   turn: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   resize: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 17L17 7M11 7h6v6M13 17H7v-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   check: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -838,10 +844,11 @@ function Today() {
 
   return `
   <header class="head">
-    <div><p class="sub">${esc(fmt(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</p><h1>${greeting()}</h1></div>
+    <div><p class="sub">${esc(fmt(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</p><h1>${esc(greeting())}</h1></div>
     <div class="ring" style="--p:${pct}" role="img" aria-label="${done} of ${list.length} tasks done today"><b>${done}/${list.length}</b><span>done</span></div>
   </header>
   ${banner()}
+  ${backupNudge()}
   <div class="cols">
     <div class="stack">
       <section class="card">
@@ -849,7 +856,7 @@ function Today() {
         <ul class="list">${list.map(x => taskItem(x)).join('') || '<li class="empty">Nothing planned yet. Add your first task below.</li>'}</ul>
         ${taskForm('today-title', t).replace('class="add"', 'class="add below"')}
       </section>
-      <section class="card">
+      ${!shown('meals') ? '' : `<section class="card">
         <div class="card-h"><h2>Today's meals</h2><a class="link" href="#meals">Meal plan</a></div>
         <div class="meals-today">${SLOTS.map(([s, name]) => {
           const m = mealAt(t, s);
@@ -857,14 +864,14 @@ function Today() {
             <span class="sl">${name}</span>${m ? `<b>${esc(m.title)}</b>` : '<span class="none">+ Add</span>'}
           </button>`;
         }).join('')}</div>
-      </section>
+      </section>`}
     </div>
     <div class="stack">
-      ${billsSoon.length ? `<section class="card">
+      ${billsSoon.length && shown('money') ? `<section class="card">
         <div class="card-h"><h2>Bills due soon <span class="count">${billsSoon.length}</span></h2><a class="link" href="#money">Money</a></div>
         <ul class="list">${billsSoon.map(x => billItem(x.b, x.d, true)).join('')}</ul>
       </section>` : ''}
-      <section class="card">
+      ${!shown('habits') ? '' : `<section class="card">
         <div class="card-h"><h2>Habits today <span class="count">${state.habits.filter(h => isDone(h.id, t)).length}/${state.habits.length}</span></h2><a class="link" href="#habits">Habits</a></div>
         ${state.habits.length ? `<div class="hchips">${state.habits.map(h => {
           const on = isDone(h.id, t);
@@ -877,7 +884,7 @@ function Today() {
             <button class="icon" data-act="water" data-n="1" aria-label="One more glass">${icon.plus}</button>
           </span>
         </div>
-      </section>
+      </section>`}
       <section class="card">
         <div class="card-h">
           <h2>Carried over <span class="count">${carried.length}</span></h2>
@@ -886,13 +893,13 @@ function Today() {
         <ul class="list">${carried.map(x => taskItem(x, { date: true, bring: true })).join('') || '<li class="empty">All caught up. Unfinished tasks from earlier days show up here.</li>'}</ul>
       </section>
       <section class="card">
-        <div class="card-h"><h2>Next 7 days</h2><a class="link" href="#calendar">Calendar</a></div>
+        <div class="card-h"><h2>Next 7 days</h2>${shown('calendar') ? '<a class="link" href="#calendar">Calendar</a>' : ''}</div>
         ${next.map(x => `<div class="day-group"><h3>${esc(dayLabel(x.d))}</h3><ul class="list">${x.ev.map(eventItem).join('')}${x.tk.map(k => taskItem(k)).join('')}</ul></div>`).join('') || '<p class="empty">Nothing planned for the next 7 days.</p>'}
       </section>
     </div>
   </div>
   <section class="card">
-    <div class="card-h"><h2>This week</h2><a class="link" href="#tasks">Open week</a></div>
+    <div class="card-h"><h2>This week</h2>${shown('tasks') ? '<a class="link" href="#tasks">Open week</a>' : ''}</div>
     <div class="bars">${week.map(w => `
       <div class="bar${w.d === t ? ' now' : ''}">
         <div class="track"><div class="fill" style="height:${w.n ? Math.round(w.k / w.n * 100) : 0}%"></div></div>
@@ -938,7 +945,7 @@ function Month() {
 
   const heads = days.slice(0, 7).map(d => `<div class="wd">${esc(fmt(d, { weekday: 'short' }))}</div>`).join('');
   const billsOn = {};
-  for (const b of state.bills) for (const d of billDates(b, days[0], days[days.length - 1])) (billsOn[d] ||= []).push(b);
+  for (const b of shown('money') ? state.bills : []) for (const d of billDates(b, days[0], days[days.length - 1])) (billsOn[d] ||= []).push(b);
   const cells = days.map(d => {
     const ev = eventsOn(d), bl = billsOn[d] || [], open = tasksOn(d).filter(x => !x.done).length;
     const chips = [
@@ -1633,8 +1640,141 @@ function deleteEl(it) {
   save();
   render();
 }
+// ---------- Settings, backup and restore ----------
+const ACCENTS = [['blue', 'Pale blue', '#a8cbe8'], ['sage', 'Sage', '#b5d3b9'], ['lilac', 'Lilac', '#cdc3e9'], ['sand', 'Sand', '#ecd3a6'], ['gray', 'Soft gray', '#cfd3d8'], ['pink', 'Pale pink', '#f2c4cc']];
+const THEMES = [['auto', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']];
+// Sections a buyer can hide (Today and Settings always stay)
+const SECTIONS = [['calendar', 'Calendar'], ['tasks', 'Tasks'], ['meals', 'Meals'], ['habits', 'Habits'], ['fitness', 'Fitness'], ['notes', 'Notes'], ['money', 'Money'], ['goals', 'Goals'], ['vision', 'Vision board']];
+const shown = p => !(state.settings.hidden || []).includes(p);
+const daysSince = iso => iso ? Math.floor((Date.parse(today()) - Date.parse(iso.slice(0, 10))) / 864e5) : Infinity;
 
-const pages = { today: Today, tasks: Week, calendar: Month, meals: Meals, habits: Habits, fitness: Fitness, notes: Notes, money: Money, goals: Goals, vision: Scrapbook };
+// Put the settings into effect: colors, light or dark, week start, menu
+function applySettings() {
+  const s = state.settings, root = document.documentElement;
+  if (s.theme === 'light' || s.theme === 'dark') root.dataset.theme = s.theme; else delete root.dataset.theme;
+  if (s.accent && s.accent !== 'blue') root.dataset.accent = s.accent; else delete root.dataset.accent;
+  weekStartsOn = s.weekStart === 'sun' ? 0 : 1;
+  document.querySelectorAll('.nav a[data-page]').forEach(a => { a.hidden = !shown(a.dataset.page); });
+}
+function resetWeeks() {
+  const ws = weekStart(today());
+  Object.assign(ui, { week: ws, mweek: ws, hweek: ws, fweek: ws });
+}
+
+const choice = (act, v, cur, label) => `<button class="opt" data-act="${act}" data-v="${v}" aria-pressed="${v === cur}">${label}</button>`;
+function Settings() {
+  const s = state.settings, ago = daysSince(s.lastBackup);
+  return `
+  <header class="head"><div><p class="sub">${esc(BRAND)}</p><h1>Settings</h1></div></header>
+  <div class="set-grid">
+    <section class="card set">
+      <h2>You</h2>
+      <label class="fld">Your first name
+        <input id="set-name" value="${esc(s.name || '')}" maxlength="40" autocomplete="given-name" placeholder="So we can say hello">
+      </label>
+      <p class="hint">The Today page will say "${esc(greeting().replace(/, .*/, ''))}${s.name ? `, ${esc(s.name)}` : ', Sam'}".</p>
+    </section>
+    <section class="card set">
+      <h2>Look</h2>
+      <p class="lbl">Light or dark</p>
+      <div class="opts" role="group" aria-label="Light or dark">${THEMES.map(([v, l]) => choice('set-theme', v, s.theme || 'auto', l)).join('')}</div>
+      <p class="lbl">Accent color</p>
+      <div class="accents" role="group" aria-label="Accent color">${ACCENTS.map(([v, l, c]) =>
+        `<button class="acc" data-act="set-accent" data-v="${v}" aria-pressed="${v === (s.accent || 'blue')}" style="--sw:${c}"><span></span>${l}</button>`).join('')}</div>
+    </section>
+    <section class="card set">
+      <h2>Calendar</h2>
+      <p class="lbl">Weeks start on</p>
+      <div class="opts" role="group" aria-label="Weeks start on">${choice('set-week', 'mon', s.weekStart || 'mon', 'Monday')}${choice('set-week', 'sun', s.weekStart || 'mon', 'Sunday')}</div>
+      <p class="hint">Changes the Tasks, Calendar, Meals, Habits and Fitness pages.</p>
+    </section>
+    <section class="card set set-wide">
+      <h2>Sections</h2>
+      <p class="hint">Turn off what you don't use. Nothing is deleted, and you can turn it back on any time.</p>
+      <ul class="toggles">${SECTIONS.map(([p, l]) => `<li><label class="tog"><span>${l}</span>
+        <input type="checkbox" class="set-sec" data-v="${p}"${shown(p) ? ' checked' : ''}><i aria-hidden="true"></i></label></li>`).join('')}</ul>
+    </section>
+    <section class="card set set-wide">
+      <h2>Backup</h2>
+      <p>Everything you add is saved in this browser only. Download a backup now and then, so you can get it all back if you clear your browser, or move it to a new phone or computer. Photos are included.</p>
+      <p class="last${(s.lastBackup ? ago > 30 : daysSince(s.since) >= 7) ? ' due' : ''}">${s.lastBackup ? `Last backup: ${ago === 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`}` : 'No backup yet'}</p>
+      <div class="row">
+        <button class="btn" data-act="backup">${icon.down}Download backup</button>
+        <button class="btn ghost" data-act="restore">Restore from a backup</button>
+      </div>
+    </section>
+  </div>`;
+}
+
+// A gentle reminder on the Today page: after a week with no backup, or a month since the last one
+function backupNudge() {
+  const s = state.settings;
+  if (hasExamples() || daysSince(s.backupLater) < 7) return '';
+  const due = s.lastBackup ? daysSince(s.lastBackup) >= 30 : daysSince(s.since) >= 7;
+  if (!due) return '';
+  return `<div class="note nudge">
+    <span>${s.lastBackup ? `It's been ${daysSince(s.lastBackup)} days since your last backup.` : "You haven't made a backup yet."} Download one to keep your planner safe.</span>
+    <span class="row"><button class="btn ghost sm" data-act="backup-later">Later</button><button class="btn sm" data-act="backup">Back up now</button></span>
+  </div>`;
+}
+
+// Backup: one file with all your planner data, and every photo inside it
+const blobToData = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function photoBlob(key) {
+  if (photoMem.has(key)) return photoMem.get(key);
+  try { return await photoStore('readonly', st => st.get(key)); } catch (e) { return null; }
+}
+async function downloadBackup() {
+  flushNote();
+  showToast('Making your backup...');
+  const keys = [...new Set([...state.vision, ...state.velems].map(v => v.img).filter(Boolean))];
+  const photos = {};
+  for (const k of keys) {
+    const b = await photoBlob(k);
+    if (b) photos[k] = await blobToData(b);
+  }
+  const when = new Date().toISOString();
+  const file = new Blob([JSON.stringify({ backup: BRAND, format: 1, savedAt: when, data: { ...state, settings: { ...state.settings, lastBackup: when } }, photos })], { type: 'application/json' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: `${BRAND.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-backup-${today()}.json` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  state.settings.lastBackup = when;
+  delete state.settings.backupLater;
+  save();
+  render();
+  showToast(`Backup downloaded${keys.length ? `, with ${plural(Object.keys(photos).length, 'photo')}` : ''}. Keep the file somewhere safe, like your cloud drive or email.`);
+}
+// Restore: read the file, check it's a backup, then ask before replacing anything
+let pendingRestore = null;
+async function readBackup(file) {
+  let b;
+  try { b = JSON.parse(await file.text()); } catch (e) { b = null; }
+  if (!b || !b.data || !Array.isArray(b.data.tasks)) return showToast("That file isn't a planner backup. Pick the .json file you downloaded.");
+  pendingRestore = b;
+  const when = b.savedAt ? new Date(b.savedAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : 'an earlier day';
+  $('ask-msg').textContent = `This replaces everything in this planner with your backup from ${when}. Anything you added since then will be gone.`;
+  askDlg.showModal();
+}
+async function restoreBackup() {
+  const b = pendingRestore;
+  pendingRestore = null;
+  if (!b) return;
+  let lost = 0;
+  for (const [k, url] of Object.entries(b.photos || {})) {
+    try { await putPhoto(k, await (await fetch(url)).blob()); } catch (e) { lost++; }
+  }
+  state = upgrade({ tasks: [], events: [], ...b.data });
+  save();
+  applySettings();
+  resetWeeks();
+  Object.assign(ui, { note: null, board: null, spage: null, ssel: null, spanel: null, noteCat: 'all' });
+  render();
+  showToast(lost ? `Restored, but ${plural(lost, 'photo')} couldn't be read.` : 'Your backup is restored. Welcome back!');
+}
+
+const pages = { today: Today, tasks: Week, calendar: Month, meals: Meals, habits: Habits, fitness: Fitness, notes: Notes, money: Money, goals: Goals, vision: Scrapbook, settings: Settings };
 
 // ---------- Drawing the current page ----------
 const view = $('view');
@@ -1643,6 +1783,7 @@ const editDlg = $('edit');
 const mealDlg = $('meal-dlg');
 const photoDlg = $('photo-dlg');
 const elDlg = $('el-dlg');
+const askDlg = $('ask-dlg');
 const toast = $('toast');
 let refocus = null, scrollToPanel = false;
 
@@ -1675,7 +1816,8 @@ function render() {
 
 function route() {
   const p = location.hash.slice(1), was = ui.page;
-  ui.page = pages[p] ? p : 'today';
+  ui.page = pages[p] && shown(p) ? p : 'today';
+  if (p && p !== ui.page) history.replaceState(null, '', '#' + ui.page);
   if (ui.page === 'notes' && was !== 'notes') ui.note = null;
   if (ui.page !== was) { ui.ssel = null; ui.spanel = null; }
   if (pruneNotes(ui.page === 'notes' ? ui.note : null)) save();
@@ -1804,6 +1946,13 @@ document.addEventListener('click', e => {
     case 'edit': closeMenu(); return openEdit(kind, item);
     case 'meal': return openMeal(b.dataset.date, b.dataset.slot);
     case 'add-photos': $('v-file').click(); return;
+    case 'backup': downloadBackup(); return;
+    case 'restore': $('r-file').click(); return;
+    case 'ask-yes': askDlg.close(); restoreBackup(); return;
+    case 'backup-later': state.settings.backupLater = today(); showToast("OK. We'll remind you again in a week."); break;
+    case 'set-theme': state.settings.theme = b.dataset.v; applySettings(); refocus = `[data-act="set-theme"][data-v="${b.dataset.v}"]`; break;
+    case 'set-accent': state.settings.accent = b.dataset.v; applySettings(); refocus = `[data-act="set-accent"][data-v="${b.dataset.v}"]`; break;
+    case 'set-week': state.settings.weekStart = b.dataset.v; applySettings(); resetWeeks(); refocus = `[data-act="set-week"][data-v="${b.dataset.v}"]`; break;
     case 'new-spage': return openEdit('vpage', { id: '', title: '' });
     case 'spage': ui.spage = b.dataset.v; ui.ssel = null; ui.spanel = null; refocus = `[data-act="spage"][data-v="${b.dataset.v}"]`; break;
     case 's-panel': ui.spanel = ui.spanel === b.dataset.v ? null : b.dataset.v; ui.ssel = null; refocus = `[data-act="s-panel"][data-v="${b.dataset.v}"]`; break;
@@ -2258,6 +2407,22 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'currency') { state.settings.currency = e.target.value; save(); render(); }
+  if (e.target.id === 'set-name') {
+    state.settings.name = e.target.value.trim().slice(0, 40);
+    save();
+    showToast(state.settings.name ? `Nice to meet you, ${state.settings.name}!` : 'Name removed');
+    render();
+  }
+  if (e.target.classList.contains('set-sec')) {
+    const p = e.target.dataset.v, hide = new Set(state.settings.hidden || []);
+    e.target.checked ? hide.delete(p) : hide.add(p);
+    state.settings.hidden = [...hide];
+    save();
+    applySettings();
+    refocus = `.set-sec[data-v="${p}"]`;
+    render();
+  }
+  if (e.target.id === 'r-file') { const f = e.target.files[0]; e.target.value = ''; if (f) readBackup(f); }
   if (e.target.id === 'n-cat') {
     const n = find('note', ui.note);
     if (!n) return;
@@ -2486,11 +2651,16 @@ $('e-group').innerHTML = groupOptions();
 $('e-repeat').innerHTML = repeatOptions();
 window.addEventListener('hashchange', route);
 // If the planner is open in two tabs, keep them in step
-window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); render(); } });
+window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); applySettings(); render(); } });
 // If it's left open past midnight, roll over to the new day
 let shownDay = today();
 setInterval(() => { if (today() !== shownDay) { shownDay = today(); render(); } }, 60000);
 
+// Your product name goes into the logo and the browser tab
+document.querySelector('.brand-name').textContent = BRAND;
+document.title = BRAND;
+applySettings();
+resetWeeks();
 route();
 setTimeout(tidyPhotos, 5000); // forget photos you deleted earlier
 }

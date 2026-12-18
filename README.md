@@ -17,6 +17,11 @@ There are no accounts and no servers to manage.
 | `styles.css` | The look: colors, fonts, spacing, rounded cards. Colors are at the top. |
 | `app.js` | The behavior: adding tasks, ticking them off, the calendar, saving |
 
+## Changing the product name
+
+Open `app.js` and change the line `const BRAND = 'Planner';` near the top.
+The logo, the browser tab and backup file names all update.
+
 ## How to open it
 
 Double-click `index.html` and it opens in your web browser. That's it.
@@ -29,6 +34,6 @@ Double-click `index.html` and it opens in your web browser. That's it.
 - [x] Step 4: Notes and money
 - [x] Extra: Goals (photo boards with captions)
 - [x] Extra: Vision board (scrapbook pages with photos, text, stickers, washi tape, notes and backgrounds)
-- [ ] Step 5: Backup and restore, settings, your brand name and colors
+- [x] Step 5: Settings (name, light or dark, accent color, week start, hide sections), backup and restore with reminders
 - [ ] Step 6: Put it online
 - [ ] Step 7: Set up selling

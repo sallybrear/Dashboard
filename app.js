@@ -71,7 +71,7 @@ const CURRENCIES = [
   ['ZAR', 'South African rand (R)'], ['AED', 'UAE dirham (AED)']
 ];
 // Every kind of item and the list it's saved in
-const LISTS = { task: 'tasks', event: 'events', grocery: 'groceries', meal: 'meals', habit: 'habits', workout: 'workouts', note: 'notes', notecat: 'noteCats', bill: 'bills', goal: 'goals', board: 'boards', vision: 'vision' };
+const LISTS = { task: 'tasks', event: 'events', grocery: 'groceries', meal: 'meals', habit: 'habits', workout: 'workouts', note: 'notes', notecat: 'noteCats', bill: 'bills', goal: 'goals', board: 'boards', vision: 'vision', vpage: 'vpages', velem: 'velems' };
 
 // Words that tell us which aisle an item belongs in. Longer matches win,
 // so "peanut butter" goes to Pantry even though "butter" is a Dairy word.
@@ -105,7 +105,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 function freshExamples() {
   const d = examples();
-  Object.assign(d, exampleNoteCats(d.notes), exampleVision());
+  Object.assign(d, exampleNoteCats(d.notes), exampleVision(), exampleScrapbook());
   return d;
 }
 
@@ -144,7 +144,13 @@ function upgrade(d) {
   }
   d.boards ||= [];
   if (v < 7 && stillHasExamples && !d.boards.length) Object.assign(d, exampleVision()); // version 7 added the vision board
-  d.version = 7;
+  d.vpages ||= [];
+  if (v < 8 && stillHasExamples) { // version 8: the photo boards became Goals, and the Vision board is now scrapbook pages
+    d.boards.forEach(b => { if (b.sample && b.title === 'Goals') b.title = 'This year'; });
+    if (!d.vpages.length) Object.assign(d, exampleScrapbook());
+  }
+  delete d.settings?.todayBoard;
+  d.version = 8;
   for (const k of Object.values(LISTS)) d[k] ||= [];
   d.bills.forEach(b => { b.paid ||= {}; });
   d.habitLog ||= {};
@@ -312,12 +318,68 @@ const ART = {
 const artCache = {};
 const artURL = k => artCache[k] ||= 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ART[k][0]} ${ART[k][1]}">${ART[k][2]}</svg>`);
 function exampleVision() {
-  const goals = { id: uid(), title: 'Goals', sample: true }, travel = { id: uid(), title: 'Travel', sample: true };
+  const goals = { id: uid(), title: 'This year', sample: true }, travel = { id: uid(), title: 'Travel', sample: true };
   const pic = (board, art, caption) => ({ id: uid(), board: board.id, art, caption, w: ART[art][0], h: ART[art][1], sample: true });
   return {
     boards: [goals, travel],
     vision: [pic(goals, 'path', 'Run my first half marathon'), pic(goals, 'sunrise', 'Slow, calm mornings'), pic(goals, 'home', 'A cozy home of my own'),
       pic(goals, 'bloom', 'Grow my savings'), pic(travel, 'sea', 'A week by the sea'), pic(travel, 'peak', 'Hike in the mountains')]
+  };
+}
+
+// ---------- Vision board pages (scrapbook) ----------
+// A page is 1000 x 800 "page units". Everything on it is placed in those units,
+// so a page looks the same on a laptop and on a phone, just bigger or smaller.
+const PAGE_W = 1000, PAGE_H = 800;
+const FILL = { sky: '#a8cbe8', sage: '#b5ceb2', sand: '#efd9b4', lilac: '#cdc3e6', rose: '#ecc5c8', ink: '#3d3a35', white: '#ffffff' };
+const INK = { ink: '#3d3a35', sky: '#4c7aa6', sage: '#5c8460', sand: '#a07a4c', lilac: '#7a6aaa', rose: '#b06d76', white: '#ffffff' };
+const PAPER = { sand: '#f8eed9', sky: '#e2eef9', sage: '#e4efe0', lilac: '#ece7f6', rose: '#f8e6e7', white: '#ffffff' };
+const FONTS = [['hand', 'Handwritten'], ['serif', 'Elegant'], ['clean', 'Clean']];
+const TAPES = [['stripes', 'Stripes'], ['dots', 'Dots'], ['grid', 'Grid'], ['plain', 'Plain']];
+const BGS = [['paper', 'Paper'], ['dots', 'Dotted'], ['grid', 'Grid'], ['kraft', 'Kraft'], ['sky', 'Sky'], ['sage', 'Sage'], ['lilac', 'Lilac'], ['sand', 'Sand']];
+const STICKERS = {
+  star: ['Star', 'sand', '<path d="M50 6l12.6 27.4 29.9 3.4-22.3 20.2 6.3 29.5L50 71.4 23.5 86.5l6.3-29.5L7.5 36.8l29.9-3.4z" fill="currentColor"/>'],
+  heart: ['Heart', 'lilac', '<path d="M50 88C22 68 6 52 6 33a21 21 0 0 1 44-12 21 21 0 0 1 44 12c0 19-16 35-44 55z" fill="currentColor"/>'],
+  flower: ['Flower', 'sky', '<g fill="currentColor"><circle cx="50" cy="26" r="19"/><circle cx="72.8" cy="42.6" r="19"/><circle cx="64.1" cy="69.4" r="19"/><circle cx="35.9" cy="69.4" r="19"/><circle cx="27.2" cy="42.6" r="19"/></g><circle cx="50" cy="50" r="13" fill="#f8d9a6"/>'],
+  sun: ['Sun', 'sand', '<circle cx="50" cy="50" r="22" fill="currentColor"/><path d="M50 6v12M50 82v12M6 50h12M82 50h12M19 19l8 8M73 73l8 8M19 81l8-8M73 27l8-8" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>'],
+  moon: ['Moon', 'lilac', '<path d="M64 8a42 42 0 1 0 28 62A34 34 0 1 1 64 8z" fill="currentColor"/>'],
+  sparkle: ['Sparkle', 'sky', '<path d="M50 4C54 38 62 46 96 50 62 54 54 62 50 96 46 62 38 54 4 50 38 46 46 38 50 4z" fill="currentColor"/>'],
+  cloud: ['Cloud', 'sky', '<path d="M26 78a18 18 0 0 1-2-36 26 26 0 0 1 50-6 21 21 0 0 1 4 42z" fill="currentColor"/>'],
+  leaf: ['Leaf', 'sage', '<path d="M12 88C12 42 42 14 90 10c-2 46-30 78-78 78z" fill="currentColor"/><path d="M16 84C36 60 54 42 76 26" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>'],
+  rainbow: ['Rainbow', 'sky', '<g fill="none" stroke-width="11" stroke-linecap="round"><path d="M10 78a40 40 0 0 1 80 0" stroke="currentColor"/><path d="M25 78a25 25 0 0 1 50 0" stroke="#efd9b4"/><path d="M40 78a10 10 0 0 1 20 0" stroke="#b5ceb2"/></g>'],
+  smile: ['Smiley', 'sand', '<circle cx="50" cy="50" r="42" fill="currentColor"/><circle cx="37" cy="42" r="5" fill="#3d3a35"/><circle cx="63" cy="42" r="5" fill="#3d3a35"/><path d="M33 60q17 16 34 0" stroke="#3d3a35" stroke-width="5" fill="none" stroke-linecap="round"/>'],
+  arrow: ['Arrow', 'ink', '<path d="M12 72C30 32 60 24 84 36" stroke="currentColor" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M68 22l17 14-19 10" stroke="currentColor" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>']
+};
+const stickerSVG = (kind, color) => `<svg viewBox="0 0 100 100" style="color:${FILL[color] || FILL.sky}" aria-hidden="true">${(STICKERS[kind] || STICKERS.star)[2]}</svg>`;
+// How tall an element is, in page units (text is roughly one line per 1.25 x its size)
+function elHeight(e) {
+  if (e.type === 'photo') return e.w * e.ih / e.iw * (e.frame === 'polaroid' ? 1.1 : 1) + (e.frame === 'polaroid' ? e.w * 0.1 : 0);
+  if (e.type === 'text') return e.fs * 1.25 * Math.max(1, (e.text || '').split('\n').length);
+  if (e.type === 'tape') return e.w / 4;
+  return e.w; // stickers and notes are square
+}
+function exampleScrapbook() {
+  const page = { id: uid(), title: 'Dream big', bg: 'dots', sample: true };
+  let z = 0;
+  const el = (type, props) => ({ id: uid(), page: page.id, type, z: ++z, rot: 0, sample: true, ...props });
+  const pic = (art, x, y, w, rot, frame = 'polaroid') => el('photo', { art, iw: ART[art][0], ih: ART[art][1], x, y, w, rot, frame });
+  return {
+    vpages: [page],
+    velems: [
+      pic('sunrise', 60, 150, 250, -6),
+      el('tape', { x: 120, y: 132, w: 130, rot: -10, pattern: 'stripes', color: 'sky' }),
+      pic('sea', 350, 210, 320, 3, 'none'),
+      el('tape', { x: 455, y: 192, w: 120, rot: 4, pattern: 'dots', color: 'sage' }),
+      pic('home', 720, 130, 220, 6),
+      el('tape', { x: 760, y: 112, w: 120, rot: 8, pattern: 'grid', color: 'sand' }),
+      el('text', { x: 170, y: 40, w: 660, fs: 70, text: 'Dream big, start small', font: 'hand', color: 'ink', rot: -2 }),
+      el('note', { x: 720, y: 520, w: 200, rot: -4, color: 'sand', text: 'Read 20 books this year' }),
+      el('text', { x: 70, y: 600, w: 300, fs: 64, text: 'Be brave.', font: 'serif', color: 'sky', rot: -3 }),
+      el('sticker', { x: 420, y: 560, w: 90, rot: 12, kind: 'star', color: 'sand' }),
+      el('sticker', { x: 860, y: 40, w: 70, rot: 0, kind: 'sparkle', color: 'sky' }),
+      el('sticker', { x: 545, y: 610, w: 80, rot: -8, kind: 'flower', color: 'lilac' }),
+      el('sticker', { x: 330, y: 470, w: 70, rot: 0, kind: 'leaf', color: 'sage' })
+    ]
   };
 }
 
@@ -334,7 +396,10 @@ const ui = {
   note: null,                   // which note is open on the Notes page
   noteQuery: '',                // what's typed in the notes search box
   noteCat: 'all',               // which category tab is picked on the Notes page
-  board: null                   // which board is open on the Vision board page
+  board: null,                  // which board is open on the Goals page
+  spage: null,                  // which page is open on the Vision board
+  ssel: null,                   // what's picked on that page
+  spanel: null                  // the sticker or background picker, when open
 };
 
 // ---------- 4. Small building blocks ----------
@@ -343,6 +408,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const rank = { high: 0, medium: 1, low: 2, none: 3 };
 
 const icon = {
+  turn: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  resize: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 17L17 7M11 7h6v6M13 17H7v-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   check: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   dots: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>',
   left: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -775,7 +842,6 @@ function Today() {
     <div class="ring" style="--p:${pct}" role="img" aria-label="${done} of ${list.length} tasks done today"><b>${done}/${list.length}</b><span>done</span></div>
   </header>
   ${banner()}
-  ${visionStrip()}
   <div class="cols">
     <div class="stack">
       <section class="card">
@@ -1245,7 +1311,7 @@ function Money() {
   </div>`;
 }
 
-// ---------- Vision board ----------
+// ---------- Goals (photo boards) ----------
 // Photos are too big for normal saving, so they're kept in the browser's photo storage (IndexedDB).
 // The planner data only remembers each photo's name, caption, board and shape.
 const PHOTO_DB = 'planner-photos';
@@ -1293,7 +1359,7 @@ function showPhotos() {
 // Tidy up: forget stored photos that nothing uses any more (deleted ones)
 function tidyPhotos() {
   photoStore('readonly', s => s.getAllKeys()).then(keys => {
-    const used = new Set(state.vision.map(v => v.img));
+    const used = new Set([...state.vision, ...state.velems].map(v => v.img));
     const gone = (keys || []).filter(k => !used.has(k));
     if (gone.length) return photoStore('readwrite', s => { gone.forEach(k => s.delete(k)); });
   }).catch(() => {});
@@ -1340,7 +1406,7 @@ async function addPhotos(files) {
   if (!added) return showToast("Couldn't open that photo. Try a JPG or PNG.");
   delete board.sample; // a board with your own photos is yours
   save();
-  if (ui.page === 'vision') render(); else location.hash = '#vision';
+  if (ui.page === 'goals') render(); else location.hash = '#goals';
   const skipped = pics.length - added;
   showToast(!kept ? "This browser won't keep photos, so they'll be gone when you close it."
     : `Added ${plural(added, 'photo')} to ${board.title}.${skipped ? ` ${plural(skipped, 'file')} couldn't be opened.` : ' Tap a photo to add a caption.'}`);
@@ -1348,26 +1414,20 @@ async function addPhotos(files) {
 
 // The picture itself: an example drawing, or one of your photos
 function photoTag(x, cls = '') {
-  const alt = esc(x.caption || 'Vision board photo');
+  const alt = esc(x.caption || 'Photo');
   if (x.art) return `<img src="${artURL(x.art)}" alt="${alt}"${cls}>`;
   const u = photoURL.get(x.img);
   return `<img ${u ? `src="${u}" ` : ''}data-img="${esc(x.img)}" alt="${alt}"${cls}>`;
 }
 const boardPhotos = id => state.vision.filter(v => v.board === id);
-// Which board shows on the Today page: the one you picked, or else the first
-function todayBoard() {
-  const s = state.settings.todayBoard;
-  return s === 'none' ? null : find('board', s) || state.boards[0] || null;
-}
 const grip = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g></svg>';
 
-function Vision() {
+function Goals() {
   if (!find('board', ui.board)) ui.board = state.boards[0]?.id || null;
   const b = find('board', ui.board), pics = b ? boardPhotos(b.id) : [];
-  const onToday = b && todayBoard()?.id === b.id;
   return `
   <header class="head">
-    <div><p class="sub">${plural(state.vision.length, 'photo')} on ${plural(state.boards.length, 'board')}</p><h1>Vision board</h1></div>
+    <div><p class="sub">${plural(state.vision.length, 'photo')} on ${plural(state.boards.length, 'board')}</p><h1>Goals</h1></div>
     <button class="btn" data-act="add-photos">${icon.plus}Add photos</button>
   </header>
   ${banner()}
@@ -1377,7 +1437,6 @@ function Vision() {
       <button class="cat-tab add-cat" data-act="new-board">+ Board</button>
     </div>
     ${b ? `<div class="cat-edit" data-id="${esc(b.id)}" data-kind="board"><span>${esc(b.title)}</span>
-      <button class="btn ghost sm" data-act="board-today" aria-pressed="${onToday}">${onToday ? `${icon.check}On Today` : 'Show on Today'}</button>
       <button class="btn ghost sm" data-act="edit">Rename</button><button class="btn ghost sm" data-act="delete">Delete</button></div>` : ''}
     ${pics.length ? `<div class="vboard" id="vboard">${pics.map(x => `
       <figure class="vitem" data-id="${esc(x.id)}" data-kind="vision" style="--ar:${x.w}/${x.h}"><div class="vin">
@@ -1391,18 +1450,6 @@ function Vision() {
         <b>${b ? 'Add photos or screenshots' : 'Start your vision board'}</b>
         <span>Choose them from your device, drop them here, or paste a screenshot.</span>
       </button>`}
-  </section>`;
-}
-
-// A few photos on the Today page, a different few each day
-function visionStrip() {
-  const b = todayBoard(), pics = b ? boardPhotos(b.id) : [];
-  if (!pics.length) return '';
-  const n = Math.min(5, pics.length), start = Math.floor(Date.parse(today()) / 864e5) % pics.length;
-  const show = Array.from({ length: n }, (_, i) => pics[(start + i) % pics.length]);
-  return `<section class="card vstrip-card">
-    <div class="card-h"><h2>${esc(b.title)}</h2><a class="link" href="#vision" data-act="open-board" data-v="${esc(b.id)}">Vision board</a></div>
-    <div class="vstrip">${show.map(x => `<a class="vs" href="#vision" data-act="open-board" data-v="${esc(b.id)}" style="--ar:${x.w}/${x.h}">${photoTag(x)}${x.caption ? `<span>${esc(x.caption)}</span>` : ''}</a>`).join('')}</div>
   </section>`;
 }
 
@@ -1444,8 +1491,150 @@ function showPhotosIn(root) {
   root.querySelectorAll('img[data-img]:not([src])').forEach(el =>
     photoSrc(el.dataset.img).then(u => { if (u) el.src = u; }));
 }
+// ---------- Vision board (scrapbook pages) ----------
+const swatches = (pal, cur) => Object.entries(pal).map(([k, v]) =>
+  `<button class="sw-btn" data-act="s-color" data-v="${k}" aria-pressed="${k === cur}" aria-label="${capFirst(k)}" style="--sw:${v}"></button>`).join('');
+function elHTML(e, on) {
+  const st = `left:${e.x / 10}%;top:${e.y / 8}%;width:${e.w / 10}%;--rot:${e.rot || 0}deg;--fs:${e.fs || 0};--w:${e.w};z-index:${e.z || 1}`;
+  let inner = '', label = '';
+  if (e.type === 'photo') {
+    inner = `<div class="sp-photo${e.frame === 'polaroid' ? ' polaroid' : ''}"><div class="sp-img" style="aspect-ratio:${e.iw}/${e.ih}">${photoTag({ ...e, caption: '' }, ' draggable="false"')}</div></div>`;
+    label = 'Photo';
+  } else if (e.type === 'text') {
+    inner = `<div class="sp-text f-${e.font}" style="color:${INK[e.color] || INK.ink}">${esc(e.text)}</div>`;
+    label = `Text: ${e.text}`;
+  } else if (e.type === 'note') {
+    inner = `<div class="sp-note" style="background:${PAPER[e.color] || PAPER.sand}"><span>${esc(e.text)}</span></div>`;
+    label = `Note: ${e.text}`;
+  } else if (e.type === 'sticker') {
+    inner = stickerSVG(e.kind, e.color);
+    label = `${(STICKERS[e.kind] || STICKERS.star)[0]} sticker`;
+  } else {
+    inner = `<div class="sp-tape p-${e.pattern}" style="--c:${FILL[e.color] || FILL.sky}"></div>`;
+    label = 'Washi tape';
+  }
+  const handles = on ? `<span class="sh sh-rot" data-h="rot" title="Drag to turn">${icon.turn}</span><span class="sh sh-size" data-h="size" title="Drag to resize">${icon.resize}</span>` : '';
+  return `<div class="sel t-${e.type}${on ? ' on' : ''}" data-eid="${esc(e.id)}" style="${st}" tabindex="0" role="button" aria-label="${esc(label)}${on ? ', selected' : ''}">${inner}${handles}</div>`;
+}
+function selBar(e) {
+  const name = { photo: 'Photo', text: 'Text', note: 'Note', sticker: 'Sticker', tape: 'Washi tape' }[e.type];
+  const pal = e.type === 'text' ? INK : e.type === 'note' ? PAPER : e.type === 'photo' ? null : FILL;
+  return `<div class="sbar" role="group" aria-label="Selected ${name}">
+    <b>${name}</b>
+    ${e.type === 'text' || e.type === 'note' ? '<button class="btn ghost sm" data-act="s-edit">Edit text</button>' : ''}
+    ${e.type === 'text' ? `<span class="sseg">${FONTS.map(([k, l]) => `<button class="f-${k}" data-act="s-font" data-v="${k}" aria-pressed="${e.font === k}">${l}</button>`).join('')}</span>` : ''}
+    ${e.type === 'tape' ? `<span class="sseg">${TAPES.map(([k, l]) => `<button data-act="s-tape" data-v="${k}" aria-pressed="${e.pattern === k}">${l}</button>`).join('')}</span>` : ''}
+    ${e.type === 'photo' ? `<button class="btn ghost sm" data-act="s-frame" aria-pressed="${e.frame === 'polaroid'}">${e.frame === 'polaroid' ? `${icon.check}White border` : 'White border'}</button>` : ''}
+    ${pal ? `<span class="sws">${swatches(pal, e.color)}</span>` : ''}
+    <span class="sbar-r">
+      <button class="btn ghost sm" data-act="s-front">To front</button>
+      <button class="btn ghost sm" data-act="s-back">To back</button>
+      <button class="btn ghost sm" data-act="s-dup">Copy</button>
+      <button class="btn ghost sm danger" data-act="s-del">Delete</button>
+      <button class="btn sm" data-act="s-done">Done</button>
+    </span>
+  </div>`;
+}
+function Scrapbook() {
+  if (!find('vpage', ui.spage)) ui.spage = state.vpages[0]?.id || null;
+  const pg = find('vpage', ui.spage);
+  const els = pg ? state.velems.filter(e => e.page === pg.id).sort((a, b) => (a.z || 0) - (b.z || 0)) : [];
+  const cur = els.find(e => e.id === ui.ssel);
+  if (!cur) ui.ssel = null;
+  const tool = (type, label, ic) => `<button class="btn ghost sm" data-act="s-add" data-v="${type}">${ic}${label}</button>`;
+  return `
+  <header class="head">
+    <div><p class="sub">${plural(state.vpages.length, 'page')}</p><h1>Vision board</h1></div>
+    <button class="btn" data-act="new-spage">${icon.plus}New page</button>
+  </header>
+  ${banner()}
+  <section class="card scard">
+    <div class="cat-tabs" role="group" aria-label="Pages">
+      ${state.vpages.map(p => `<button class="cat-tab" data-act="spage" data-v="${esc(p.id)}" aria-pressed="${p.id === ui.spage}">${esc(p.title)}</button>`).join('')}
+    </div>
+    ${pg ? `<div class="cat-edit" data-id="${esc(pg.id)}" data-kind="vpage"><span>${esc(pg.title)}</span>
+      <button class="btn ghost sm" data-act="edit">Rename</button><button class="btn ghost sm" data-act="delete">Delete</button></div>
+    <div class="stools" role="toolbar" aria-label="Add to the page">
+      ${tool('photo', 'Photo', icon.plus)}${tool('text', 'Text', icon.plus)}
+      <button class="btn ghost sm" data-act="s-panel" data-v="sticker" aria-expanded="${ui.spanel === 'sticker'}">${icon.plus}Sticker</button>
+      ${tool('tape', 'Washi tape', icon.plus)}${tool('note', 'Note', icon.plus)}
+      <button class="btn ghost sm" data-act="s-panel" data-v="bg" aria-expanded="${ui.spanel === 'bg'}">Background</button>
+    </div>
+    ${ui.spanel === 'sticker' ? `<div class="spanel stk-grid">${Object.entries(STICKERS).map(([k, [name, color]]) =>
+      `<button class="stk" data-act="s-sticker" data-v="${k}" aria-label="Add a ${name.toLowerCase()}">${stickerSVG(k, color)}</button>`).join('')}</div>` : ''}
+    ${ui.spanel === 'bg' ? `<div class="spanel bgs-grid">${BGS.map(([k, l]) =>
+      `<button class="bgsw bg-${k}" data-act="s-bg" data-v="${k}" aria-pressed="${pg.bg === k}"><span>${l}</span></button>`).join('')}</div>` : ''}
+    ${cur ? selBar(cur) : `<p class="vhint">Tap something to move, resize or turn it. Double-tap words to change them.</p>`}
+    <div class="spage-wrap"><div class="spage bg-${esc(pg.bg || 'paper')}" id="spage">
+      ${els.map(e => elHTML(e, e.id === ui.ssel)).join('')}
+      ${els.length ? '' : '<p class="spage-empty">Add photos, words, stickers and tape to start this page.</p>'}
+    </div></div>`
+    : `<button class="vdrop" data-act="new-spage"><b>Start your vision board</b><span>Make a page, then add photos, words and stickers.</span></button>`}
+  </section>`;
+}
 
-const pages = { today: Today, tasks: Week, calendar: Month, meals: Meals, habits: Habits, fitness: Fitness, notes: Notes, money: Money, vision: Vision };
+// Put something new on the page, near the middle, a little offset from the last thing
+function addEl(type, props = {}) {
+  let pg = find('vpage', ui.spage) || state.vpages[0];
+  if (!pg) state.vpages.push(pg = { id: uid(), title: 'My vision board', bg: 'paper' });
+  ui.spage = pg.id;
+  const mine = state.velems.filter(e => e.page === pg.id);
+  const base = {
+    photo: { w: 280, frame: 'polaroid' }, text: { w: 460, fs: 60, text: 'Your words here', font: 'hand', color: 'ink' },
+    sticker: { w: 110, kind: 'star', color: 'sand' }, tape: { w: 200, pattern: 'stripes', color: 'sky', rot: -6 },
+    note: { w: 220, color: 'sand', text: 'Write something here', rot: 3 }
+  }[type];
+  const e = { id: uid(), page: pg.id, type, rot: 0, z: Math.max(0, ...mine.map(x => x.z || 0)) + 1, ...base, ...props };
+  const shift = (mine.length % 7 - 3) * 22;
+  e.x = Math.round(PAGE_W / 2 - e.w / 2 + shift);
+  e.y = Math.round(PAGE_H / 2 - elHeight(e) / 2 + shift);
+  state.velems.push(e);
+  ui.ssel = e.id;
+  ui.spanel = null;
+  delete pg.sample; // a page with your own things on it is yours
+  return e;
+}
+async function addScrapPhotos(files) {
+  const pics = [...files].filter(f => /^image\//.test(f.type));
+  if (!pics.length) return showToast("That isn't a photo. Try a JPG, PNG or a screenshot.");
+  let added = 0, kept = true;
+  for (const f of pics) {
+    try {
+      const { blob, w, h } = await shrinkPhoto(f);
+      const key = 'p-' + uid();
+      if (!await putPhoto(key, blob)) kept = false;
+      addEl('photo', { img: key, iw: w, ih: h });
+      added++;
+    } catch (e) { /* skip a photo the browser can't open */ }
+  }
+  if (!added) return showToast("Couldn't open that photo. Try a JPG or PNG.");
+  save();
+  if (ui.page === 'vision') render(); else location.hash = '#vision';
+  showToast(!kept ? "This browser won't keep photos, so they'll be gone when you close it."
+    : `Added ${plural(added, 'photo')}. Drag to move it, or use the corners to resize and turn it.`);
+}
+// Write or change the words on a text or note
+function openElEdit(e) {
+  elDlg.dataset.id = e.id;
+  $('el-h').textContent = e.type === 'note' ? 'Edit note' : 'Edit text';
+  $('el-text').value = e.text || '';
+  elDlg.showModal();
+  $('el-text').select();
+}
+// Take something off the page (Undo puts it back)
+function deleteEl(it) {
+  const i = state.velems.indexOf(it);
+  if (i < 0) return;
+  state.velems.splice(i, 1);
+  ui.ssel = null;
+  undo = () => { state.velems.splice(i, 0, it); ui.ssel = it.id; };
+  const name = { photo: 'photo', text: 'text', note: 'note', sticker: 'sticker', tape: 'tape' }[it.type];
+  showToast(`Deleted the ${name}`, true);
+  save();
+  render();
+}
+
+const pages = { today: Today, tasks: Week, calendar: Month, meals: Meals, habits: Habits, fitness: Fitness, notes: Notes, money: Money, goals: Goals, vision: Scrapbook };
 
 // ---------- Drawing the current page ----------
 const view = $('view');
@@ -1453,6 +1642,7 @@ const menu = $('menu');
 const editDlg = $('edit');
 const mealDlg = $('meal-dlg');
 const photoDlg = $('photo-dlg');
+const elDlg = $('el-dlg');
 const toast = $('toast');
 let refocus = null, scrollToPanel = false;
 
@@ -1472,7 +1662,7 @@ function render() {
   refocus = null;
   view.innerHTML = pages[ui.page]();
   showPhotos();
-  if (ui.page === 'vision') { layoutBoard(); watchBoard(); }
+  if (ui.page === 'goals') { layoutBoard(); watchBoard(); }
   document.querySelectorAll('.nav a').forEach(a =>
     a.dataset.page === ui.page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (key) view.querySelector(key)?.focus({ preventScroll: true });
@@ -1487,6 +1677,7 @@ function route() {
   const p = location.hash.slice(1), was = ui.page;
   ui.page = pages[p] ? p : 'today';
   if (ui.page === 'notes' && was !== 'notes') ui.note = null;
+  if (ui.page !== was) { ui.ssel = null; ui.spanel = null; }
   if (pruneNotes(ui.page === 'notes' ? ui.note : null)) save();
   closeMenu();
   render();
@@ -1541,7 +1732,7 @@ function openEdit(kind, item) {
   if (kind !== 'notecat' || item.id) editDlg.dataset.assign = '';
   editDlg.dataset.id = item.id;
   editDlg.dataset.kind = kind;
-  $('edit-h').textContent = { task: 'Edit task', event: 'Edit event', grocery: 'Edit item', habit: 'Edit habit', workout: 'Edit workout', bill: 'Edit bill', goal: 'Edit goal', notecat: item.id ? 'Edit category' : 'New category', board: item.id ? 'Rename board' : 'New board' }[kind];
+  $('edit-h').textContent = { task: 'Edit task', event: 'Edit event', grocery: 'Edit item', habit: 'Edit habit', workout: 'Edit workout', bill: 'Edit bill', goal: 'Edit goal', notecat: item.id ? 'Edit category' : 'New category', board: item.id ? 'Rename board' : 'New board', vpage: item.id ? 'Rename page' : 'New page' }[kind];
   $('e-title').value = item.title;
   $('e-date').value = kind === 'bill' ? nextDue(item) || item.start : kind === 'goal' ? item.by || '' : item.date || '';
   $('e-date-l').textContent = kind === 'bill' ? 'Next due date' : kind === 'goal' ? 'Target date (optional)' : 'Date';
@@ -1562,7 +1753,7 @@ function openEdit(kind, item) {
     task: ['e-when', 'e-time-wrap', 'e-prio'], event: ['e-when', 'e-time-wrap', 'e-color'],
     grocery: ['e-grocery'], habit: ['e-habit'], workout: ['e-when', 'e-workout', 'e-note-wrap', 'e-ex-wrap'],
     bill: ['e-money', 'e-amt-wrap', 'e-when', 'e-repeat-wrap'], goal: ['e-money', 'e-amt-wrap', 'e-saved-wrap', 'e-when'],
-    notecat: ['e-color'], board: []
+    notecat: ['e-color'], board: [], vpage: []
   }[kind];
   for (const f of ['e-when', 'e-time-wrap', 'e-grocery', 'e-prio', 'e-color', 'e-habit', 'e-workout', 'e-note-wrap', 'e-ex-wrap', 'e-money', 'e-amt-wrap', 'e-saved-wrap', 'e-repeat-wrap']) $(f).hidden = !show.includes(f);
   document.querySelector('#e-prio .seg').innerHTML = prioPills(item.priority || 'none');
@@ -1613,17 +1804,46 @@ document.addEventListener('click', e => {
     case 'edit': closeMenu(); return openEdit(kind, item);
     case 'meal': return openMeal(b.dataset.date, b.dataset.slot);
     case 'add-photos': $('v-file').click(); return;
-    case 'new-board': return openEdit('board', { id: '', title: '' });
-    case 'open-board': ui.board = b.dataset.v; return; // the link then opens the Vision board page
-    case 'photo': return openPhoto(id);
-    case 'board': ui.board = b.dataset.v; refocus = `[data-act="board"][data-v="${b.dataset.v}"]`; break;
-    case 'board-today': {
-      const on = todayBoard()?.id === id;
-      state.settings.todayBoard = on ? 'none' : id;
-      showToast(on ? 'Photos are off the Today page. Pick "Show on Today" on any board to bring them back.' : `${item.title} now shows on your Today page`);
-      refocus = '[data-act="board-today"]';
+    case 'new-spage': return openEdit('vpage', { id: '', title: '' });
+    case 'spage': ui.spage = b.dataset.v; ui.ssel = null; ui.spanel = null; refocus = `[data-act="spage"][data-v="${b.dataset.v}"]`; break;
+    case 's-panel': ui.spanel = ui.spanel === b.dataset.v ? null : b.dataset.v; ui.ssel = null; refocus = `[data-act="s-panel"][data-v="${b.dataset.v}"]`; break;
+    case 's-bg': { const pg = find('vpage', ui.spage); if (!pg) return; pg.bg = b.dataset.v; refocus = `[data-act="s-bg"][data-v="${b.dataset.v}"]`; break; }
+    case 's-add': {
+      if (b.dataset.v === 'photo') { $('s-file').click(); return; }
+      const e2 = addEl(b.dataset.v);
+      save();
+      render();
+      if (e2.type === 'text' || e2.type === 'note') openElEdit(e2); // type your words right away
+      return;
+    }
+    case 's-sticker': addEl('sticker', { kind: b.dataset.v, color: STICKERS[b.dataset.v][1] }); refocus = `[data-eid="${ui.ssel}"]`; break;
+    case 's-done': ui.ssel = null; break;
+    case 's-edit': case 's-del': case 's-color': case 's-font': case 's-tape': case 's-frame': case 's-front': case 's-back': case 's-dup': {
+      const cur = find('velem', ui.ssel);
+      if (!cur) return;
+      if (act === 's-edit') return openElEdit(cur);
+      if (act === 's-del') return deleteEl(cur);
+      const zs = state.velems.filter(x => x.page === cur.page).map(x => x.z || 0);
+      if (act === 's-color') cur.color = b.dataset.v;
+      if (act === 's-font') cur.font = b.dataset.v;
+      if (act === 's-tape') cur.pattern = b.dataset.v;
+      if (act === 's-frame') cur.frame = cur.frame === 'polaroid' ? 'none' : 'polaroid';
+      if (act === 's-front') cur.z = Math.max(...zs) + 1;
+      if (act === 's-back') cur.z = Math.min(...zs) - 1;
+      if (act === 's-dup') {
+        const copy = { ...cur, id: uid(), x: cur.x + 30, y: cur.y + 30, z: Math.max(...zs) + 1 };
+        delete copy.sample;
+        state.velems.push(copy);
+        ui.ssel = copy.id;
+        showToast('Copied. Drag the copy where you want it.');
+      }
+      if (!['s-front', 's-back', 's-dup'].includes(act)) delete cur.sample; // once you change an example, it's yours
+      refocus = act === 's-dup' ? `[data-eid="${ui.ssel}"]` : `[data-act="${act}"]${b.dataset.v ? `[data-v="${b.dataset.v}"]` : ''}`;
       break;
     }
+    case 'new-board': return openEdit('board', { id: '', title: '' });
+    case 'photo': return openPhoto(id);
+    case 'board': ui.board = b.dataset.v; refocus = `[data-act="board"][data-v="${b.dataset.v}"]`; break;
     case 'photo-move': {
       const x = find('vision', photoDlg.dataset.id);
       if (!x) return;
@@ -1733,6 +1953,14 @@ document.addEventListener('click', e => {
       arr.splice(i, 1);
       undo = () => { arr.splice(i, 0, item); if (kind === 'note') ui.note = item.id; };
       if (kind === 'note' && ui.note === id) ui.note = null;
+      if (kind === 'vpage') { // everything on the page goes with it (Undo brings it all back)
+        const gone = state.velems.filter(v => v.page === id);
+        state.velems = state.velems.filter(v => v.page !== id);
+        ui.spage = state.vpages[0]?.id || null;
+        undo = () => { arr.splice(i, 0, item); state.velems.push(...gone); ui.spage = id; };
+        showToast(`Deleted the page "${item.title}"`, true);
+        break;
+      }
       if (kind === 'board') { // its photos go with it (Undo brings them all back)
         const gone = boardPhotos(id);
         state.vision = state.vision.filter(v => v.board !== id);
@@ -1812,6 +2040,7 @@ document.addEventListener('click', e => {
       // keep example categories that your own notes are using
       state.noteCats.forEach(c => { if (state.notes.some(n => !n.sample && n.cat === c.id)) delete c.sample; });
       state.boards.forEach(x => { if (state.vision.some(v => !v.sample && v.board === x.id)) delete x.sample; });
+      state.vpages.forEach(x => { if (state.velems.some(v => !v.sample && v.page === x.id)) delete x.sample; });
       for (const k of Object.values(LISTS)) state[k] = state[k].filter(x => !x.sample);
       state.notes.forEach(n => { if (n.cat && !catOf(n)) n.cat = ''; });
       ui.noteCat = 'all';
@@ -1854,6 +2083,17 @@ document.addEventListener('submit', e => {
   const title = (d.title || '').trim();
 
   if (type === 'meal') { saveMeal(title, d); save(); render(); return; }
+  if (type === 'el') {
+    const it = find('velem', elDlg.dataset.id);
+    elDlg.close();
+    if (!it) return;
+    if ((d.text || '').trim()) { it.text = d.text.trim().slice(0, 300); delete it.sample; }
+    ui.ssel = it.id;
+    refocus = `[data-eid="${it.id}"]`;
+    save();
+    render();
+    return;
+  }
   if (type === 'photo') {
     const x = find('vision', photoDlg.dataset.id);
     photoDlg.close();
@@ -1918,6 +2158,17 @@ document.addEventListener('submit', e => {
     else if (same) { same.done = false; showToast(`Moved ${same.title} back to your list`); }
     else state.groceries.push({ id: uid(), title: name, qty: (d.qty || '').trim(), cat: AISLE_IDS.includes(d.cat) ? d.cat : guessAisle(name), done: false });
   }
+  if (type === 'edit' && editDlg.dataset.kind === 'vpage' && !find('vpage', editDlg.dataset.id)) {
+    const x = { id: uid(), title: capFirst(title), bg: 'paper' };
+    state.vpages.push(x);
+    ui.spage = x.id;
+    ui.ssel = null;
+    refocus = `[data-act="spage"][data-v="${x.id}"]`;
+    editDlg.close();
+    save();
+    render();
+    return;
+  }
   if (type === 'edit' && editDlg.dataset.kind === 'board' && !find('board', editDlg.dataset.id)) {
     // a new board (or one with the same name you already have)
     const name = capFirst(title);
@@ -1970,7 +2221,7 @@ document.addEventListener('submit', e => {
       delete item.sample; // once you edit an example, it's yours
     }
     editDlg.close();
-    refocus = kind === 'board' ? `[data-act="board"][data-v="${editDlg.dataset.id}"]` : kind === 'notecat' ? `[data-act="note-cat"][data-v="${editDlg.dataset.id}"]` : `[data-id="${editDlg.dataset.id}"] [data-act="menu"]`;
+    refocus = kind === 'vpage' ? `[data-act="spage"][data-v="${editDlg.dataset.id}"]` : kind === 'board' ? `[data-act="board"][data-v="${editDlg.dataset.id}"]` : kind === 'notecat' ? `[data-act="note-cat"][data-v="${editDlg.dataset.id}"]` : `[data-id="${editDlg.dataset.id}"] [data-act="menu"]`;
   } else {
     refocus = '#' + CSS.escape(f.querySelector('[name=title]').id);
   }
@@ -2040,25 +2291,25 @@ window.addEventListener('resize', closeMenu);
 // Close the menu on a real scroll, not the tiny nudge some phones do when you tap
 window.addEventListener('scroll', () => { if (Math.abs(scrollY - menuScroll) > 40) closeMenu(); }, { passive: true });
 
-// ---------- Vision board: adding photos, dragging to reorder ----------
+// ---------- Goals: adding photos, dragging to reorder ----------
 $('v-file').addEventListener('change', e => { addPhotos(e.target.files); e.target.value = ''; });
 // Paste a screenshot (Ctrl+V or Cmd+V) while on the vision board
 document.addEventListener('paste', e => {
-  if (ui.page !== 'vision' || document.querySelector('dialog[open]')) return;
+  if (!['goals', 'vision'].includes(ui.page) || document.querySelector('dialog[open]')) return;
   const files = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type));
   if (!files.length) return;
   e.preventDefault();
-  addPhotos(files);
+  (ui.page === 'vision' ? addScrapPhotos : addPhotos)(files);
 });
 // Drop photos from your computer onto the board
-const draggingFiles = e => ui.page === 'vision' && [...(e.dataTransfer?.types || [])].includes('Files');
+const draggingFiles = e => ['goals', 'vision'].includes(ui.page) && [...(e.dataTransfer?.types || [])].includes('Files');
 document.addEventListener('dragover', e => { if (draggingFiles(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
 document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
 document.addEventListener('drop', e => {
   document.body.classList.remove('dropping');
   if (!draggingFiles(e)) return;
   e.preventDefault();
-  addPhotos(e.dataTransfer.files);
+  (ui.page === 'vision' ? addScrapPhotos : addPhotos)(e.dataTransfer.files);
 });
 
 // Drag a photo to a new spot: with a mouse anywhere on it, on a phone by the dots
@@ -2121,6 +2372,113 @@ function endDrag(keep) {
 function stopClick(ev) { ev.stopPropagation(); ev.preventDefault(); removeEventListener('click', stopClick, true); }
 window.addEventListener('pointerup', () => endDrag(true));
 window.addEventListener('pointercancel', () => endDrag(false));
+
+// ---------- Vision board: moving, resizing and turning things on a page ----------
+$('s-file').addEventListener('change', e => { addScrapPhotos(e.target.files); e.target.value = ''; });
+let sdrag = null, lastTap = { id: null, t: 0 };
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+function placeEl(el, e) {
+  el.style.left = e.x / 10 + '%';
+  el.style.top = e.y / 8 + '%';
+  el.style.width = e.w / 10 + '%';
+  el.style.setProperty('--rot', (e.rot || 0) + 'deg');
+  el.style.setProperty('--fs', e.fs || 0);
+  el.style.setProperty('--w', e.w);
+}
+view.addEventListener('pointerdown', e => {
+  const page = e.target.closest('#spage');
+  if (!page || e.button > 0) return;
+  const el = e.target.closest('.sel');
+  if (!el) { // tapping the empty page lets go of what was picked
+    if (ui.ssel) { ui.ssel = null; render(); }
+    return;
+  }
+  const item = find('velem', el.dataset.eid);
+  if (!item) return;
+  e.preventDefault();
+  const r = el.getBoundingClientRect(), k = PAGE_W / page.getBoundingClientRect().width;
+  sdrag = {
+    el, item, mode: e.target.closest('[data-h]')?.dataset.h || 'move', x: e.clientX, y: e.clientY, k, moved: false,
+    cx: r.left + r.width / 2, cy: r.top + r.height / 2, x0: item.x, y0: item.y, w0: item.w, fs0: item.fs, h0: el.offsetHeight * k
+  };
+  sdrag.d0 = Math.max(8, Math.hypot(e.clientX - sdrag.cx, e.clientY - sdrag.cy));
+  sdrag.a0 = Math.atan2(e.clientY - sdrag.cy, e.clientX - sdrag.cx) * 180 / Math.PI;
+  sdrag.rot0 = item.rot || 0;
+  page.querySelectorAll('.sel.on').forEach(x => x !== el && x.classList.remove('on'));
+  el.classList.add('on');
+});
+window.addEventListener('pointermove', e => {
+  const d = sdrag;
+  if (!d) return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.moved && Math.hypot(dx, dy) < 4) return;
+  d.moved = true;
+  e.preventDefault();
+  const it = d.item;
+  if (d.mode === 'move') {
+    it.x = Math.round(clamp(d.x0 + dx * d.k, -it.w / 2, PAGE_W - it.w / 2));
+    it.y = Math.round(clamp(d.y0 + dy * d.k, -d.h0 / 2, PAGE_H - d.h0 / 2));
+  } else if (d.mode === 'size') { // grows or shrinks around its middle
+    const w = clamp(d.w0 * Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / d.d0, 40, 1400), g = w / d.w0;
+    it.w = Math.round(w);
+    if (it.type === 'text') it.fs = Math.round(d.fs0 * g * 10) / 10;
+    it.x = Math.round(d.x0 + d.w0 / 2 - w / 2);
+    it.y = Math.round(d.y0 + d.h0 / 2 - d.h0 * g / 2);
+  } else { // turn: the handle follows your finger; it snaps straight near 0
+    let a = d.rot0 + Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180 / Math.PI - d.a0;
+    a = ((a % 360) + 540) % 360 - 180;
+    it.rot = Math.abs(a) < 4 ? 0 : Math.round(a);
+  }
+  placeEl(d.el, it);
+}, { passive: false });
+function endScrapDrag(e) {
+  const d = sdrag;
+  if (!d) return;
+  sdrag = null;
+  const id = d.item.id, now = Date.now();
+  if (!d.moved && e.type === 'pointerup') {
+    const again = ui.ssel === id && lastTap.id === id && now - lastTap.t < 450;
+    lastTap = { id, t: now };
+    if (again && (d.item.type === 'text' || d.item.type === 'note')) { render(); return openElEdit(d.item); }
+  }
+  ui.ssel = id;
+  ui.spanel = null;
+  if (d.moved) save();
+  refocus = `[data-eid="${id}"]`;
+  render();
+}
+window.addEventListener('pointerup', endScrapDrag);
+window.addEventListener('pointercancel', endScrapDrag);
+// Keyboard: Enter picks the focused thing, arrows move it, Delete removes it, Escape lets go
+document.addEventListener('keydown', e => {
+  if (ui.page !== 'vision' || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const focused = e.target.closest?.('.sel');
+  if (focused && (e.key === 'Enter' || e.key === ' ') && ui.ssel !== focused.dataset.eid) {
+    e.preventDefault();
+    ui.ssel = focused.dataset.eid;
+    refocus = `[data-eid="${ui.ssel}"]`;
+    return render();
+  }
+  const it = find('velem', ui.ssel);
+  if (!it) return;
+  const step = e.shiftKey ? 50 : 10, mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (mv) {
+    e.preventDefault();
+    it.x = clamp(it.x + mv[0], -it.w / 2, PAGE_W - it.w / 2);
+    it.y = clamp(it.y + mv[1], -elHeight(it) / 2, PAGE_H - elHeight(it) / 2);
+  } else if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault();
+    return deleteEl(it);
+  } else if (e.key === 'Escape') {
+    ui.ssel = null;
+  } else if (e.key === 'Enter' && (it.type === 'text' || it.type === 'note')) {
+    e.preventDefault();
+    return openElEdit(it);
+  } else return;
+  save();
+  refocus = ui.ssel ? `[data-eid="${ui.ssel}"]` : null;
+  render();
+});
 
 // ---------- 7. Start the app ----------
 $('e-cat').innerHTML = aisleOptions();
